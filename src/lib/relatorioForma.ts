@@ -57,7 +57,7 @@ export async function baixarPdfForma(mes: string, forma: FormaPagamento, vendas:
     { titulo: "Data", largura: 22 },
     { titulo: "Hora", largura: 16 },
     { titulo: "Nº", largura: 20 },
-    { titulo: "Cliente / mesa", largura: L - 98 },
+    { titulo: "Cliente / produtos", largura: L - 98 },
     { titulo: "Valor", largura: 40, direita: true },
   ];
   const cabecalho = () => {
@@ -95,7 +95,12 @@ export async function baixarPdfForma(mes: string, forma: FormaPagamento, vendas:
         dataBR(dia),
         planilha ? "-" : hora(p.data),
         planilha ? "-" : numeroVenda(v.numero),
-        planilha ? "Total do dia (planilha de fechamento)" : v.mesa || v.clienteNome ? nomeComanda(v) : "Consumidor final",
+        planilha
+          ? "Total do dia (planilha de fechamento, sem os produtos)"
+          : `${v.mesa || v.clienteNome ? nomeComanda(v) : "Consumidor final"}
+${v.itens
+              .map((i) => `${i.qtd}x ${i.nome}`)
+              .join(", ")}`,
         brl(p.valor),
       ];
       const partes = celulas.map((t, j) => doc.splitTextToSize(t, colunas[j].largura - 3) as string[]);
