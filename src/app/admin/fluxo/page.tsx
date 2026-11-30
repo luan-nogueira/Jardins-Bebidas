@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CreditCard,
+  FileDown,
   QrCode,
   Wallet,
   type LucideIcon,
@@ -23,6 +24,7 @@ import { brl, dataBR, hojeISO } from "@/lib/format";
 import { FORMAS, ROTULO_FORMA, diaLocal } from "@/lib/vendas";
 import { CAIXA_DA_LOJA, entradasDoMes, grupoSaida, nomeMes, bafoVendidoNoMes, resultadoDoMes, saidasDoMes } from "@/lib/gastos";
 import { ResultadoMes } from "@/components/ResultadoMes";
+import { baixarPdfForma } from "@/lib/relatorioForma";
 import type { FormaPagamento } from "@/lib/types";
 
 /*
@@ -86,6 +88,16 @@ function Fluxo() {
   const { ehAdmin } = useAuth();
   const mesAtual = hojeISO().slice(0, 7);
   const [mes, setMes] = useState(mesAtual);
+  const [gerandoPdf, setGerandoPdf] = useState<FormaPagamento | null>(null);
+
+  async function pdfForma(f: FormaPagamento) {
+    setGerandoPdf(f);
+    try {
+      await baixarPdfForma(mes, f, vendas);
+    } finally {
+      setGerandoPdf(null);
+    }
+  }
 
   const atual = useMemo(
     () => resumoDoMes(mes, { vendas, contasPagar, movimentos }),
@@ -250,7 +262,14 @@ function Fluxo() {
             const Icone = ICONE_FORMA[f];
             const { valor, qtd } = porForma[f];
             return (
-              <div key={f} className="card elevar px-4 py-3.5">
+              <button
+                key={f}
+                type="button"
+                disabled={gerandoPdf !== null}
+                onClick={() => pdfForma(f)}
+                title={`Baixar PDF de tudo que entrou em ${ROTULO_FORMA[f]} no mês`}
+                className="card elevar px-4 py-3.5 text-left transition hover:border-acento disabled:opacity-60"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-bold tracking-[0.06em] text-texto-suave uppercase">{ROTULO_FORMA[f]}</p>
                   <span className="grid h-8 w-8 place-items-center rounded-lg bg-acento/10 text-acento">
@@ -264,7 +283,11 @@ function Fluxo() {
                 <p className="mt-1 text-xs text-texto-suave">
                   {pct(valor, entrou)} do que entrou · {qtd}x
                 </p>
-              </div>
+                <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-acento">
+                  <FileDown className="h-3.5 w-3.5" />
+                  {gerandoPdf === f ? "Gerando…" : "Baixar PDF"}
+                </p>
+              </button>
             );
           })}
         </div>
