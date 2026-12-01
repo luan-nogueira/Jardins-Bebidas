@@ -17,6 +17,7 @@ import { useNomePessoa, useQuemSou } from "@/components/Pedidos";
 import { brl, dataHoraBR, horaBR, paraNumero, hojeISO } from "@/lib/format";
 import { ROTULO_FORMA, numeroVenda, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
+import { DetalheVenda } from "@/components/DetalheVenda";
 import { FORMAS, calcularCaixa, numeroCaixa, useCaixas } from "@/lib/caixa";
 import { baixarPdfCaixa } from "@/lib/relatorioCaixa";
 import { CAIXA_DA_LOJA, CATEGORIAS_GASTO } from "@/lib/gastos";
@@ -69,6 +70,9 @@ function CaixaInterno() {
   const [fechando, setFechando] = useState(false);
   const [desfazendo, setDesfazendo] = useState<CaixaMovimento | null>(null);
   const [gerando, setGerando] = useState("");
+  /** Venda do turno aberta no detalhe (corrigir forma, imprimir, enviar). */
+  const [vendoId, setVendoId] = useState<string | null>(null);
+  const vendo = vendoId ? vendas.find((v) => v.id === vendoId) : undefined;
 
   const detalhe = useMemo(() => (aberto ? calcularCaixa(aberto, vendas, agora) : null), [aberto, vendas, agora]);
   const fechados = caixas.filter((c) => c.status === "FECHADO");
@@ -233,7 +237,12 @@ function CaixaInterno() {
               ) : (
                 <ul className="max-h-96 divide-y divide-borda overflow-y-auto">
                   {[...detalhe.vendas].reverse().map((v) => (
-                    <li key={v.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                    <li key={v.id}>
+                      <button
+                        type="button"
+                        onClick={() => setVendoId(v.id)}
+                        className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition hover:bg-superficie-2"
+                      >
                       <span className="w-12 shrink-0 text-xs text-texto-suave tabular-nums">
                         {horaBR(v.finalizadaEm ?? v.abertaEm)}
                       </span>
@@ -244,6 +253,7 @@ function CaixaInterno() {
                         {[...new Set(v.pagamentos.map((p) => ROTULO_FORMA[p.forma]))].join(" + ") || "A prazo"}
                       </span>
                       <span className="w-24 shrink-0 text-right font-bold tabular-nums">{brl(totalVenda(v))}</span>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -251,6 +261,8 @@ function CaixaInterno() {
             </section>
           </>
         )}
+
+        {vendo && <DetalheVenda venda={vendo} aoFechar={() => setVendoId(null)} />}
 
         <section className="card overflow-hidden">
           <h2 className="border-b border-borda px-4 py-3 font-bold">Caixas fechados</h2>
