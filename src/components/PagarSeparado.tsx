@@ -362,7 +362,7 @@ export function BotaoDesconto({ venda }: { venda: Venda }) {
   const valor = Math.round((porcento ? (subtotal * n) / 100 : n) * 100) / 100;
   const pago = venda.pagamentos.reduce((s, p) => s + p.valor, 0);
   // Não deixa o total ficar abaixo do que já foi pago.
-  const valido = valor >= 0 && valor <= subtotal - pago + 0.005;
+  const valido = valor >= 0 && valor <= subtotal + (venda.acrescimo ?? 0) - pago + 0.005;
 
   async function salvar() {
     const atual = vendaPorId(venda.id) ?? venda;

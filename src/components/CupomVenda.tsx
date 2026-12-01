@@ -96,12 +96,9 @@ function CupomUnico({ venda: v }: { venda: Venda }) {
       ))}
       {sep}
       <Linha esq={`Itens: ${v.itens.reduce((s, i) => s + i.qtd, 0)}`} dir="" />
-      {v.desconto > 0 && (
-        <>
-          <Linha esq="Subtotal" dir={fmt(subtotal)} />
-          <Linha esq="Desconto" dir={`-${fmt(v.desconto)}`} />
-        </>
-      )}
+      {(v.desconto > 0 || (v.acrescimo ?? 0) > 0) && <Linha esq="Subtotal" dir={fmt(subtotal)} />}
+      {v.desconto > 0 && <Linha esq="Desconto" dir={`-${fmt(v.desconto)}`} />}
+      {(v.acrescimo ?? 0) > 0 && <Linha esq="Acréscimo" dir={`+${fmt(v.acrescimo ?? 0)}`} />}
       <Linha esq="TOTAL R$" dir={fmt(total)} forte grande />
       {v.pagamentos.length > 0 && (
         <>

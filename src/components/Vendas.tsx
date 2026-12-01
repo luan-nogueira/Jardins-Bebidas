@@ -124,7 +124,24 @@ export function SeletorProdutos({
   // O leitor de código de barras manda um Enter: sem essa trava ele já
   // "clicava" em Maço no instante em que a pergunta abria.
   const perguntouEm = useRef(0);
+  // Preço variável (taxa de entrega etc.): pergunta o valor antes de lançar.
+  const [pedindoValor, setPedindoValor] = useState<Produto | null>(null);
+  const [valorDigitado, setValorDigitado] = useState("");
+  function lancarValor() {
+    const p = pedindoValor;
+    const v = Math.round(paraNumero(valorDigitado) * 100) / 100;
+    if (!p || !(v > 0) || Date.now() - perguntouEm.current < 500) return;
+    setPedindoValor(null);
+    setToques((t) => ({ id: p.id, n: t.id === p.id ? t.n + 1 : 1 }));
+    aoEscolher({ ...p, precoUn: v, precoRetirada: undefined }, 1);
+  }
   function escolher(p: Produto, qtd = 1) {
+    if (p.precoVariavel) {
+      perguntouEm.current = Date.now();
+      setValorDigitado(p.precoUn > 0 ? p.precoUn.toFixed(2).replace(".", ",") : "");
+      setPedindoValor(p);
+      return;
+    }
     if (aoEscolherMaco && vendePorMaco(p)) {
       perguntouEm.current = Date.now();
       setPerguntando(p);
@@ -167,6 +184,41 @@ export function SeletorProdutos({
               <span className="text-lg font-black text-acento tabular-nums">{brl(precoDe(perguntando, retirada))}</span>
             </button>
           </div>
+        )}
+      </Modal>
+      <Modal aberto={!!pedindoValor} aoFechar={() => setPedindoValor(null)} titulo={pedindoValor?.nome ?? ""}>
+        {pedindoValor && (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              lancarValor();
+            }}
+          >
+            <div>
+              <label className="rotulo" htmlFor="valor-variavel">
+                Valor (R$)
+              </label>
+              <input
+                id="valor-variavel"
+                autoFocus
+                className="campo text-lg font-bold tabular-nums"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={valorDigitado}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => setValorDigitado(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secundario" onClick={() => setPedindoValor(null)}>
+                Voltar
+              </button>
+              <button type="submit" className="btn-primario" disabled={!(paraNumero(valorDigitado) > 0)}>
+                Lançar
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
       {aoMudarRetirada && <ChaveRetirada retirada={retirada} aoMudar={aoMudarRetirada} />}
@@ -295,7 +347,7 @@ function CartaoProduto({
       >
         <span className="line-clamp-2 min-h-[2.5em] text-sm leading-tight font-semibold">{p.nome}</span>
         <span key={toques} className={`block w-fit font-black text-acento tabular-nums ${toques ? "animate-pop" : ""}`}>
-          {brl(preco)}
+          {p.precoVariavel ? "Digitar valor" : brl(preco)}
         </span>
       </button>
 
@@ -312,7 +364,7 @@ function CartaoProduto({
           </span>
         )}
         {/* Cigarro: o toque no cartão já pergunta maço ou unidade. */}
-        {temCaixa && !vendePorMaco(p) && (
+        {temCaixa && !vendePorMaco(p) && !p.precoVariavel && (
           <button
             type="button"
             onClick={() => aoEscolher(p.unPorCaixa)}
@@ -668,6 +720,8 @@ export interface ResultadoPagamento {
   vencimento?: string;
   /** Desconto dado agora (R$), somado ao da venda. */
   desconto?: number;
+  /** Acréscimo dado agora (R$), somado ao da venda. */
+  acrescimo?: number;
 }
 
 export function ModalPagamento({
@@ -735,14 +789,28 @@ function FormPagamento({
     return Math.round(Math.min(cheio, porcento ? (cheio * n) / 100 : n) * 100) / 100;
   };
   const valorDesconto = calcDesconto(desconto, emPorcento);
-  const aPagar = cheio - valorDesconto;
+  const [acrescimo, setAcrescimo] = useState("");
+  const [acrPorcento, setAcrPorcento] = useState(false);
+  const calcAcrescimo = (texto: string, porcento: boolean) => {
+    const n = Math.max(0, paraNumero(texto));
+    return Math.round((porcento ? (cheio * n) / 100 : n) * 100) / 100;
+  };
+  const valorAcrescimo = calcAcrescimo(acrescimo, acrPorcento);
+  const aPagar = Math.round((cheio - valorDesconto + valorAcrescimo) * 100) / 100;
 
-  /** Com uma forma só, o valor dela acompanha o desconto. */
+  /** Com uma forma só, o valor dela acompanha o desconto e o acréscimo. */
+  function ajustarLinha(devido: number) {
+    setLinhas((ls) => (ls.length === 1 ? [{ ...ls[0], valor: devido.toFixed(2).replace(".", ",") }] : ls));
+  }
   function mudarDesconto(texto: string, porcento: boolean) {
     setDesconto(texto);
     setEmPorcento(porcento);
-    const devido = cheio - calcDesconto(texto, porcento);
-    setLinhas((ls) => (ls.length === 1 ? [{ ...ls[0], valor: devido.toFixed(2).replace(".", ",") }] : ls));
+    ajustarLinha(cheio - calcDesconto(texto, porcento) + valorAcrescimo);
+  }
+  function mudarAcrescimo(texto: string, porcento: boolean) {
+    setAcrescimo(texto);
+    setAcrPorcento(porcento);
+    ajustarLinha(cheio - valorDesconto + calcAcrescimo(texto, porcento));
   }
 
   const informado = linhas.reduce((s, l) => s + paraNumero(l.valor), 0);
@@ -780,6 +848,7 @@ function FormPagamento({
         pagamentos,
         vencimento: falta > 0.005 && aPrazo ? vencimento : undefined,
         desconto: valorDesconto || undefined,
+        acrescimo: valorAcrescimo || undefined,
       });
     } finally {
       setSalvando(false);
@@ -789,7 +858,7 @@ function FormPagamento({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <label className="rotulo mb-0 shrink-0" htmlFor="pg-desconto">
+        <label className="rotulo mb-0 w-24 shrink-0" htmlFor="pg-desconto">
           Desconto
         </label>
         <input
@@ -816,14 +885,45 @@ function FormPagamento({
           ))}
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <label className="rotulo mb-0 w-24 shrink-0" htmlFor="pg-acrescimo">
+          Acréscimo
+        </label>
+        <input
+          id="pg-acrescimo"
+          className="campo h-9 min-w-0 py-1 text-right tabular-nums"
+          inputMode="decimal"
+          placeholder={acrPorcento ? "0" : "0,00"}
+          value={acrescimo}
+          onChange={(e) => mudarAcrescimo(e.target.value, acrPorcento)}
+        />
+        <div className="flex shrink-0 rounded-lg border border-borda p-0.5">
+          {[false, true].map((p) => (
+            <button
+              key={String(p)}
+              type="button"
+              aria-pressed={acrPorcento === p}
+              onClick={() => mudarAcrescimo(acrescimo, p)}
+              className={`h-7 w-9 rounded-md text-xs font-bold ${
+                acrPorcento === p ? "bg-acento text-acento-texto" : "text-texto-suave"
+              }`}
+            >
+              {p ? "%" : "R$"}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="card flex items-center justify-between border-acento/40 bg-acento/5 px-4 py-3">
         <span className="text-sm font-semibold text-texto-suave">
           A pagar
-          {valorDesconto > 0 && (
+          {(valorDesconto > 0 || valorAcrescimo > 0) && (
             <span className="block text-xs font-normal">
-              de {brl(cheio)} − {brl(valorDesconto)}
-              {emPorcento && ` (${desconto.replace(".", ",")}%)`}
+              de {brl(cheio)}
+              {valorDesconto > 0 && ` − ${brl(valorDesconto)}`}
+              {valorDesconto > 0 && emPorcento && ` (${desconto.replace(".", ",")}%)`}
+              {valorAcrescimo > 0 && ` + ${brl(valorAcrescimo)}`}
+              {valorAcrescimo > 0 && acrPorcento && ` (${acrescimo.replace(".", ",")}%)`}
             </span>
           )}
         </span>
@@ -958,6 +1058,7 @@ export function useAcoesVenda() {
       ...venda,
       status: "FINALIZADA",
       desconto: venda.desconto + (r.desconto ?? 0),
+      acrescimo: (venda.acrescimo ?? 0) + (r.acrescimo ?? 0) || undefined,
       pagamentos: [...venda.pagamentos, ...r.pagamentos],
       vencimento: r.vencimento,
       finalizadaEm: agora,
@@ -973,6 +1074,7 @@ export function useAcoesVenda() {
     await d.salvarVenda({
       ...venda,
       desconto: venda.desconto + (r.desconto ?? 0),
+      acrescimo: (venda.acrescimo ?? 0) + (r.acrescimo ?? 0) || undefined,
       pagamentos: [...venda.pagamentos, ...r.pagamentos],
       vencimento: r.vencimento ?? venda.vencimento,
       atualizadoEm: new Date().toISOString(),
@@ -997,7 +1099,7 @@ export function useAcoesVenda() {
     const agora = new Date().toISOString();
     const subtotal = itens.reduce((s, i) => s + i.qtd * i.precoUn, 0);
     const desconto = Math.min(venda.desconto, subtotal);
-    let excesso = Math.round((venda.pagamentos.reduce((s, p) => s + p.valor, 0) - (subtotal - desconto)) * 100) / 100;
+    let excesso = Math.round((venda.pagamentos.reduce((s, p) => s + p.valor, 0) - (subtotal - desconto + (venda.acrescimo ?? 0))) * 100) / 100;
     const devolver = Math.max(0, excesso);
     const pagamentos = [...venda.pagamentos];
     for (let i = pagamentos.length - 1; i >= 0 && excesso > 0.004; i--) {

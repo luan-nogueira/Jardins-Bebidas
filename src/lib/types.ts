@@ -41,6 +41,8 @@ export interface Produto {
    * pra contar: a venda não baixa nada e o produto fica fora do Estoque.
    */
   semEstoque?: boolean;
+  /** Taxa de entrega, arrumação…: o valor é digitado na hora de lançar. */
+  precoVariavel?: boolean;
   /** Código de barras (EAN) — o leitor no caixa digita ele + Enter. */
   codigoBarras?: string;
   /** Código interno do sistema antigo (LC Sistemas). */
@@ -128,6 +130,8 @@ export interface Venda {
   clienteNome?: string;
   itens: VendaItem[];
   desconto: number;
+  /** Acréscimo (R$) somado ao total, ex.: taxa da maquininha. */
+  acrescimo?: number;
   pagamentos: VendaPagamento[];
   /** Histórico de itens da comanda (quem lançou o quê e quando). */
   lancamentos?: LancamentoComanda[];

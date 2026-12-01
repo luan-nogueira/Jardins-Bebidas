@@ -201,7 +201,7 @@ function VerComanda() {
             <div className="flex items-baseline justify-between">
               <span className="text-sm text-texto-suave">
                 {c.itens.reduce((s, i) => s + i.qtd, 0)} itens
-                {c.desconto > 0 && ` · de ${brl(subtotal)}`}
+                {(c.desconto > 0 || (c.acrescimo ?? 0) > 0) && ` · de ${brl(subtotal)}`}
               </span>
               <span className="text-2xl font-black text-acento tabular-nums">{brl(total)}</span>
             </div>

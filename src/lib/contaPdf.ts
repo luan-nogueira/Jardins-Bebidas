@@ -92,10 +92,9 @@ export async function gerarContaPdf(v: Venda): Promise<File> {
     y += forte ? 7 : 5.5;
   };
   par("Itens", String(v.itens.reduce((s, i) => s + i.qtd, 0)));
-  if (v.desconto > 0) {
-    par("Subtotal", brl(subtotalItens(v.itens)));
-    par("Desconto", `- ${brl(v.desconto)}`);
-  }
+  if (v.desconto > 0 || (v.acrescimo ?? 0) > 0) par("Subtotal", brl(subtotalItens(v.itens)));
+  if (v.desconto > 0) par("Desconto", `- ${brl(v.desconto)}`);
+  if ((v.acrescimo ?? 0) > 0) par("Acréscimo", `+ ${brl(v.acrescimo ?? 0)}`);
   par("TOTAL", brl(totalVenda(v)), true);
   for (const p of v.pagamentos) par(`${p.obs ? `${p.obs} - ` : ""}${ROTULO_FORMA[p.forma]}`, brl(p.valor));
   const falta = Math.max(0, saldoVenda(v));

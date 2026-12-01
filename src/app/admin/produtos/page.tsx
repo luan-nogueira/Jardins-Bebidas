@@ -41,6 +41,7 @@ type Formulario = {
   ativo: boolean;
   visivelCatalogo: boolean;
   controlaEstoque: boolean;
+  precoVariavel: boolean;
   codigoBarras: string;
   codigo: string;
 };
@@ -61,6 +62,7 @@ const FORM_VAZIO: Formulario = {
   ativo: true,
   visivelCatalogo: true,
   controlaEstoque: true,
+  precoVariavel: false,
   codigoBarras: "",
   codigo: "",
 };
@@ -203,6 +205,7 @@ function ProdutosPageInterno() {
       ativo: p.ativo,
       visivelCatalogo: p.visivelCatalogo,
       controlaEstoque: !p.semEstoque,
+      precoVariavel: !!p.precoVariavel,
       codigoBarras: p.codigoBarras ?? "",
       codigo: p.codigo ?? "",
     });
@@ -239,6 +242,7 @@ function ProdutosPageInterno() {
       ativo: form.ativo,
       visivelCatalogo: form.visivelCatalogo,
       semEstoque: form.controlaEstoque ? undefined : true,
+      precoVariavel: form.precoVariavel || undefined,
       codigoBarras: form.codigoBarras.trim() || undefined,
       codigo: form.codigo.trim() || undefined,
       criadoEm: editando?.criadoEm ?? agora,
@@ -590,6 +594,12 @@ function ProdutosPageInterno() {
                 % do preço)
               </p>
             )}
+            <Interruptor
+              rotulo="Preço variável"
+              descricao="Pra taxa de entrega, arrumação… — ao lançar, o sistema pede o valor."
+              valor={form.precoVariavel}
+              aoMudar={(v) => setForm({ ...form, precoVariavel: v })}
+            />
           </Secao>
 
           <Secao titulo="Estoque">

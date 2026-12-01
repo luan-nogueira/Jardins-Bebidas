@@ -404,7 +404,7 @@ function MesaAberta({ id }: { id: string }) {
 
   function colocar(p: Produto, qtd = 1, maco = false) {
     setCarrinho((atual) => {
-      const i = atual.findIndex((l) => l.produto.id === p.id && !l.obs && !!l.maco === maco);
+      const i = atual.findIndex((l) => l.produto.id === p.id && l.produto.precoUn === p.precoUn && !l.obs && !!l.maco === maco);
       if (i >= 0) return atual.map((l, j) => (j === i ? { ...l, qtd: l.qtd + qtd } : l));
       return [...atual, { chave: novoId(), produto: p, qtd, obs: "", maco }];
     });

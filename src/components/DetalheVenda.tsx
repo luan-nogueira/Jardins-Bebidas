@@ -145,12 +145,11 @@ export function DetalheVenda({
           </div>
 
           <div className="space-y-1 text-sm">
-            {venda.desconto > 0 && (
-              <>
-                <Linha rotulo="Subtotal" valor={brl(subtotalItens(venda.itens))} />
-                <Linha rotulo="Desconto" valor={`− ${brl(venda.desconto)}`} />
-              </>
+            {(venda.desconto > 0 || (venda.acrescimo ?? 0) > 0) && (
+              <Linha rotulo="Subtotal" valor={brl(subtotalItens(venda.itens))} />
             )}
+            {venda.desconto > 0 && <Linha rotulo="Desconto" valor={`− ${brl(venda.desconto)}`} />}
+            {(venda.acrescimo ?? 0) > 0 && <Linha rotulo="Acréscimo" valor={`+ ${brl(venda.acrescimo ?? 0)}`} />}
             <Linha rotulo="Total" valor={brl(total)} forte />
             {venda.pagamentos.map((p) => (
               <div key={p.id} className="flex items-center gap-2">
@@ -339,7 +338,7 @@ function EditarItens({
   aoSalvar: (itens: VendaItem[]) => Promise<void>;
 }) {
   const [salvando, setSalvando] = useState(false);
-  const novoTotal = itens ? Math.max(0, subtotalItens(itens) - Math.min(venda.desconto, subtotalItens(itens))) : 0;
+  const novoTotal = itens ? Math.max(0, subtotalItens(itens) - Math.min(venda.desconto, subtotalItens(itens))) + (venda.acrescimo ?? 0) : 0;
   const pago = pagoVenda(venda);
   const diferenca = novoTotal - pago;
   return (

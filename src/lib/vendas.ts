@@ -22,9 +22,9 @@ export function subtotalItens(itens: VendaItem[]): number {
   return itens.reduce((s, i) => s + i.qtd * i.precoUn, 0);
 }
 
-/** Total cobrado: itens − desconto. */
-export function totalVenda(v: Pick<Venda, "itens" | "desconto">): number {
-  return Math.max(0, subtotalItens(v.itens) - (v.desconto || 0));
+/** Total cobrado: itens − desconto + acréscimo. */
+export function totalVenda(v: Pick<Venda, "itens" | "desconto" | "acrescimo">): number {
+  return Math.max(0, subtotalItens(v.itens) - (v.desconto || 0)) + (v.acrescimo || 0);
 }
 
 export function pagoVenda(v: Pick<Venda, "pagamentos">): number {
