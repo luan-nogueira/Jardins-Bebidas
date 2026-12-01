@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui";
 import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/components/Vendas";
-import { Pencil, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useAuth } from "@/lib/auth";
 import { useDados } from "@/lib/store";
 import { brl, dataBR, dataHoraBR, hojeISO } from "@/lib/format";
 import {
+  FORMAS,
   ROTULO_FORMA,
   numeroVenda,
   pagoVenda,
@@ -17,7 +18,7 @@ import {
   totalVenda,
 } from "@/lib/vendas";
 import { adicionarItem, adicionarMaco } from "@/lib/vendas";
-import type { Venda, VendaItem } from "@/lib/types";
+import type { FormaPagamento, Venda, VendaItem, VendaPagamento } from "@/lib/types";
 
 export function ChipStatusVenda({ venda }: { venda: Venda }) {
   const saldo = saldoVenda(venda);
@@ -46,7 +47,9 @@ export function DetalheVenda({
 }) {
   const { permissoes } = useAuth();
   const { receber, cancelar, editarItens } = useAcoesVenda();
-  const { removerVenda } = useDados();
+  const { removerVenda, salvarVenda, vendaPorId } = useDados();
+  /** Pagamento cuja forma está sendo corrigida. */
+  const [trocando, setTrocando] = useState<VendaPagamento | null>(null);
   const cancelada = venda.status === "CANCELADA";
   const [recebendo, setRecebendo] = useState(false);
   const [cancelando, setCancelando] = useState(false);
@@ -150,12 +153,21 @@ export function DetalheVenda({
             )}
             <Linha rotulo="Total" valor={brl(total)} forte />
             {venda.pagamentos.map((p) => (
-              <Linha
-                key={p.id}
-                rotulo={`${ROTULO_FORMA[p.forma]} · ${dataHoraBR(p.data)}`}
-                valor={brl(p.valor)}
-                suave
-              />
+              <div key={p.id} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <Linha rotulo={`${ROTULO_FORMA[p.forma]} · ${dataHoraBR(p.data)}`} valor={brl(p.valor)} suave />
+                </div>
+                {podeEditar && (
+                  <button
+                    type="button"
+                    className="flex shrink-0 items-center gap-1 rounded-lg border border-borda px-2 py-0.5 text-[11px] font-semibold text-texto-suave transition hover:border-acento hover:text-acento"
+                    onClick={() => setTrocando(p)}
+                  >
+                    <ArrowLeftRight className="h-3 w-3" />
+                    Trocar forma
+                  </button>
+                )}
+              </div>
             ))}
             {venda.status !== "CANCELADA" && venda.pagamentos.length > 0 && (
               <Linha rotulo="Pago" valor={brl(pagoVenda(venda))} />
@@ -185,6 +197,52 @@ export function DetalheVenda({
           );
         }}
       />
+
+      <Modal
+        aberto={!!trocando}
+        aoFechar={() => setTrocando(null)}
+        titulo="Corrigir forma de pagamento"
+      >
+        {trocando && (
+          <div className="space-y-3">
+            <p className="text-sm text-texto-suave">
+              {brl(trocando.valor)} lançado como <strong className="text-texto">{ROTULO_FORMA[trocando.forma]}</strong> em{" "}
+              {dataHoraBR(trocando.data)}. Foi pago em:
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {FORMAS.filter((f) => f !== trocando.forma).map((f: FormaPagamento) => (
+                <button
+                  key={f}
+                  type="button"
+                  disabled={ocupado}
+                  className="btn-secundario"
+                  onClick={async () => {
+                    setOcupado(true);
+                    try {
+                      const atual = vendaPorId(venda.id) ?? venda;
+                      await salvarVenda({
+                        ...atual,
+                        pagamentos: atual.pagamentos.map((x) => (x.id === trocando.id ? { ...x, forma: f } : x)),
+                        atualizadoEm: new Date().toISOString(),
+                      });
+                      setTrocando(null);
+                      setAviso(`Forma corrigida: ${ROTULO_FORMA[trocando.forma]} → ${ROTULO_FORMA[f]}.`);
+                    } finally {
+                      setOcupado(false);
+                    }
+                  }}
+                >
+                  {ROTULO_FORMA[f]}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-texto-suave">
+              O valor e a data continuam iguais. Se o caixa desse dia já foi fechado, o relatório do fechamento guardado
+              não muda; o Fluxo de caixa e os relatórios passam a mostrar a forma certa.
+            </p>
+          </div>
+        )}
+      </Modal>
 
       <ModalPagamento
         aberto={recebendo}
