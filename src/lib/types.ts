@@ -202,6 +202,9 @@ export interface Pedido {
   impressoEm?: string;
 }
 
+export type FormaAVista = "DINHEIRO" | "PIX" | "CARTAO";
+export const ROTULO_AVISTA: Record<FormaAVista, string> = { DINHEIRO: "Dinheiro", PIX: "Pix", CARTAO: "Cartão" };
+
 export type EstoqueTipo = "ENTRADA" | "SAIDA" | "AJUSTE";
 export type EstoqueOrigem = "COMPRA" | "VENDA" | "ESTORNO" | "AJUSTE" | "PERDA";
 
@@ -217,6 +220,8 @@ export interface EstoqueMovimento {
   fornecedorId?: string;
   /** Só em compra: pago na hora ou a prazo (gera conta a pagar). */
   pagamento?: "AVISTA" | "PRAZO";
+  /** Compra à vista: como foi pago (dinheiro, Pix ou cartão). */
+  formaAVista?: FormaAVista;
   /** Conta a pagar criada por uma compra a prazo (lançamentos antigos). */
   contaPagarId?: string;
   /** Contas a pagar (uma por parcela) criadas por uma compra a prazo. */

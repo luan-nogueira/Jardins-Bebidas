@@ -15,6 +15,7 @@ import type {
   Fornecedor,
   Produto,
 } from "@/lib/types";
+import { ROTULO_AVISTA, type FormaAVista } from "@/lib/types";
 
 /*
  * Lançamento e edição de compra — usados no Estoque (junto com ajuste e
@@ -189,6 +190,8 @@ function gerarVencimentos(primeiro: string, n: number, intervalo: Intervalo): st
 export function CamposPagamento({
   pagamento,
   setPagamento,
+  formaAVista,
+  setFormaAVista,
   vencimentos,
   setVencimentos,
   valorTotal,
@@ -199,6 +202,9 @@ export function CamposPagamento({
   podePrazo: boolean;
   pagamento: FormaCompra;
   setPagamento: (p: FormaCompra) => void;
+  /** À vista: dinheiro, Pix ou cartão (opcional). */
+  formaAVista?: FormaAVista;
+  setFormaAVista?: (f: FormaAVista | undefined) => void;
   /** Uma data por parcela — a quantidade de parcelas é o tamanho da lista. */
   vencimentos: string[];
   setVencimentos: (v: string[]) => void;
@@ -241,6 +247,23 @@ export function CamposPagamento({
           </button>
         ))}
       </div>
+      {pagamento === "AVISTA" && setFormaAVista && !bloqueado && (
+        <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Forma do pagamento à vista">
+          {(["DINHEIRO", "PIX", "CARTAO"] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={formaAVista === f}
+              onClick={() => setFormaAVista(formaAVista === f ? undefined : f)}
+              className={`rounded-lg py-1.5 text-sm font-semibold transition ${
+                formaAVista === f ? "bg-superficie shadow-sm" : "text-texto-suave"
+              }`}
+            >
+              {ROTULO_AVISTA[f]}
+            </button>
+          ))}
+        </div>
+      )}
       {bloqueado && <p className="mt-1 text-xs text-texto-suave">{bloqueado}</p>}
       {!podePrazo && !bloqueado && (
         <p className="mt-1 text-xs text-texto-suave">
@@ -394,6 +417,7 @@ export function ModalNovoMovimento({
   // Cadastro rápido de fornecedor direto na compra, só com o nome.
   const [novoFornecedor, setNovoFornecedor] = useState<string | null>(null);
   const [pagamento, setPagamento] = useState<FormaCompra>("AVISTA");
+  const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>();
   const [vencimentos, setVencimentos] = useState<string[]>(() => [somarDias(hojeISO(), 30)]);
   const [quantidadeUn, setQuantidadeUn] = useState("");
   // Contagem do galpão em caixas (as unidades soltas vão em quantidadeUn).
@@ -444,6 +468,7 @@ export function ModalNovoMovimento({
     setFornecedorId("");
     setNovoFornecedor(null);
     setPagamento("AVISTA");
+    setFormaAVista(undefined);
     setVencimentos([somarDias(hojeISO(), 30)]);
     setQuantidadeUn("");
     setContagemCx("");
@@ -553,6 +578,7 @@ export function ModalNovoMovimento({
         custoUn,
         fornecedorId: fornecedor.id,
         pagamento: compra ? pagamento : undefined,
+        formaAVista: compra && pagamento === "AVISTA" ? formaAVista : undefined,
         contaPagarIds,
         // Data local (não toISOString) — depois das 21h no fuso do Brasil,
         // o timestamp UTC já vira o dia seguinte e a movimentação aparecia
@@ -879,6 +905,8 @@ export function ModalNovoMovimento({
             podePrazo={permissoes.financeiro}
             pagamento={pagamento}
             setPagamento={setPagamento}
+            formaAVista={formaAVista}
+            setFormaAVista={setFormaAVista}
             vencimentos={vencimentos}
             setVencimentos={setVencimentos}
             valorTotal={Number(custoTotal) || 0}
@@ -1002,6 +1030,7 @@ export function ModalEditarCompra({
   const [fornecedorId, setFornecedorId] = useState(movimento.fornecedorId ?? "");
   const [novoNome, setNovoNome] = useState<string | null>(null);
   const [pagamento, setPagamento] = useState<FormaCompra>(inicial.pagamento);
+  const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>(movimento.formaAVista);
   const [vencimentos, setVencimentos] = useState<string[]>(inicial.vencimentos);
   const [salvando, setSalvando] = useState(false);
 
@@ -1113,6 +1142,7 @@ export function ModalEditarCompra({
         ...movimento,
         fornecedorId: fornecedor.id,
         pagamento: algumaPaga ? movimento.pagamento : pagamento,
+        formaAVista: (algumaPaga ? movimento.pagamento : pagamento) === "AVISTA" ? formaAVista : undefined,
         contaPagarId: undefined,
         contaPagarIds: ids.length > 0 ? ids : undefined,
         quantidadeUn: numQtd,
@@ -1286,6 +1316,8 @@ export function ModalEditarCompra({
             podePrazo={permissoes.financeiro}
             pagamento={pagamento}
             setPagamento={setPagamento}
+            formaAVista={formaAVista}
+            setFormaAVista={setFormaAVista}
             vencimentos={vencimentos}
             setVencimentos={setVencimentos}
             valorTotal={numValorTotal}

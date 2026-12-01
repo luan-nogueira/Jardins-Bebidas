@@ -23,7 +23,7 @@ import {
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseConfigurado, getDb } from "./firebase";
 import { FORMAS, ROTULO_FORMA, custoVenda, diaLocal, totalVenda } from "./vendas";
-import type { ContaPagar, EstoqueMovimento, FormaPagamento, Fornecedor, Venda } from "./types";
+import { ROTULO_AVISTA, type ContaPagar, type EstoqueMovimento, type FormaPagamento, type Fornecedor, type Venda } from "./types";
 
 /**
  * Gastos do dia a dia — o que o sócio antes jogava no grupo do WhatsApp
@@ -289,7 +289,7 @@ export function saidasDoMes(
       categoria: CATEGORIA_MERCADORIA,
       fornecedor,
       valor,
-      forma: "À vista",
+      forma: m.formaAVista ? ROTULO_AVISTA[m.formaAVista] : "À vista",
       pagoPor: CAIXA_DA_LOJA,
       lancadoPor: "",
       origem: "COMPRA",

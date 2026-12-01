@@ -13,7 +13,7 @@ import {
 import { useDados, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, hojeISO, normalizar, paraNumero, temPalavras, somarDias } from "@/lib/format";
-import type { EstoqueMovimento, Produto } from "@/lib/types";
+import { type EstoqueMovimento, type FormaAVista, type Produto } from "@/lib/types";
 
 /*
  * Entrada de mercadoria por nota: vários produtos de uma vez, cada um com
@@ -76,6 +76,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
   const [linhas, setLinhas] = useState<LinhaEntrada[]>([]);
   const [busca, setBusca] = useState("");
   const [pagamento, setPagamento] = useState<FormaCompra>("AVISTA");
+  const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>();
   const [vencimentos, setVencimentos] = useState<string[]>(() => [somarDias(hojeISO(), 30)]);
   const [obs, setObs] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -148,6 +149,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           custoUn: l.custo || undefined,
           fornecedorId: fornecedor.id,
           pagamento,
+          formaAVista: pagamento === "AVISTA" ? formaAVista : undefined,
           contaPagarIds,
           referenciaId: compraId,
           nota: nota.trim() || undefined,
@@ -272,6 +274,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           podePrazo
           pagamento={pagamento}
           setPagamento={setPagamento}
+          formaAVista={formaAVista}
+          setFormaAVista={setFormaAVista}
           vencimentos={vencimentos}
           setVencimentos={setVencimentos}
           valorTotal={Math.round(total * 100) / 100}

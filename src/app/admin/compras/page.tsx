@@ -11,7 +11,7 @@ import { ModalEntrada } from "@/components/Entrada";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, caixasEUnidades, dataBR, hojeISO, normalizar } from "@/lib/format";
-import type { ContaPagar, EstoqueMovimento } from "@/lib/types";
+import { ROTULO_AVISTA, type ContaPagar, type EstoqueMovimento } from "@/lib/types";
 
 /** Valor do select de fornecedor pra "compras sem fornecedor". */
 const SEM_FORNECEDOR = "__sem__";
@@ -381,7 +381,9 @@ function LinhaCompra({
           {m.pagamento && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {m.pagamento === "AVISTA" ? (
-                <span className="chip bg-superficie-2 text-texto-suave">à vista</span>
+                <span className="chip bg-superficie-2 text-texto-suave">
+                  à vista{m.formaAVista ? ` · ${ROTULO_AVISTA[m.formaAVista]}` : ""}
+                </span>
               ) : prazoQuitado ? (
                 <span className="chip bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                   a prazo · pago
