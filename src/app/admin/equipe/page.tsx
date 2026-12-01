@@ -126,6 +126,8 @@ function EquipePageInterno() {
       ...f,
       papel,
       permissoes: { ...(papel === "garcom" ? PERMISSOES_GARCOM : PERMISSOES_PADRAO_FUNCIONARIO) },
+      // Administrador não tem acesso por tempo.
+      freelancer: papel === "admin" ? false : f.freelancer,
     }));
   }
 
@@ -428,14 +430,15 @@ function EquipePageInterno() {
             </>
           )}
 
-          {form.papel !== "admin" && (
+          {(
             <div className="border-t border-borda pt-3">
               <p className="rotulo mb-2">Tipo de acesso</p>
-              <div className="grid grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1">
                 {(
                   [
                     ["funcionario", "Funcionário"],
                     ["garcom", "Garçom"],
+                    ["admin", "Administrador"],
                   ] as [PapelUsuario, string][]
                 ).map(([papel, rotulo]) => (
                   <button
@@ -454,6 +457,11 @@ function EquipePageInterno() {
                 <p className="mt-2 text-xs text-texto-suave">
                   Entra só no app do garçom (<strong>/garcom</strong>): abre mesas, lança pedidos pra
                   cozinha e fecha a conta. Não vê mais nada do sistema.
+                </p>
+              )}
+              {form.papel === "admin" && (
+                <p className="mt-2 text-xs text-texto-suave">
+                  Vê e mexe em tudo, inclusive aqui na Equipe: cria logins e dá as liberações de cada um.
                 </p>
               )}
             </div>
@@ -505,7 +513,7 @@ function EquipePageInterno() {
             </div>
           )}
 
-          <div className={`border-t border-borda pt-3 ${form.papel === "garcom" ? "hidden" : ""}`}>
+          <div className={`border-t border-borda pt-3 ${form.papel === "garcom" || form.papel === "admin" ? "hidden" : ""}`}>
             <p className="rotulo mb-2">O que ele pode ver/mexer</p>
             <div className="space-y-1">
               {CHAVES_PERMISSAO.map((chave) => (
