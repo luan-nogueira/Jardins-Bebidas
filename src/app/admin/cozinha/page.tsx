@@ -519,6 +519,16 @@ function Painel() {
                             </button>
                           )}
                         </div>
+                        {permissoes.comandas && (
+                          <button
+                            type="button"
+                            onClick={() => setCancelando({ pedido: p })}
+                            className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                          >
+                            <Ban className="h-4 w-4" />
+                            Cancelar pedido
+                          </button>
+                        )}
                       </article>
                     );
                   })}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { useDados, novoId } from "@/lib/store";
+import { comStatus } from "@/lib/pedidos";
 import { brl, caixasEUnidades, hojeISO, normalizar, temPalavras, paraNumero, somarDias, telefoneBR } from "@/lib/format";
 import { compararCategorias, nivelEstoque } from "@/lib/calc";
 import { COR_NIVEL } from "@/lib/categoriaVisual";
@@ -1088,6 +1089,14 @@ export function useAcoesVenda() {
     }
     const agora = new Date().toISOString();
     await d.salvarVenda({ ...venda, status: "CANCELADA", canceladaEm: agora, atualizadoEm: agora });
+    // Pedidos da comanda que ainda não saíram pra mesa somem da cozinha
+    // (e aparecem em "Cancelados — não preparar").
+    const motivo = "Comanda cancelada";
+    for (const p of d.pedidos) {
+      if (p.vendaId !== venda.id || !["NOVO", "PREPARANDO", "PRONTO"].includes(p.status)) continue;
+      const itens = p.itens.map((it) => (it.cancelado ? it : { ...it, cancelado: true, motivoCancelamento: motivo, canceladoEm: agora }));
+      await d.salvarPedido({ ...comStatus({ ...p, itens }, "CANCELADO"), motivoCancelamento: motivo });
+    }
   }
 
   /**

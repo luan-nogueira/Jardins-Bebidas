@@ -100,7 +100,7 @@ export function LinhaItemPedido({
         <button
           type="button"
           onClick={aoCancelar}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-texto-suave transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-red-500 transition hover:bg-red-50 hover:text-red-600 dark:text-red-400 dark:hover:bg-red-950/40"
           aria-label={`Cancelar ${item.nome}`}
           title="Cancelar item"
         >
