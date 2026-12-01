@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { imprimirCupom } from "@/lib/imprimirCupom";
-import { Printer } from "lucide-react";
+import { Printer, Share2 } from "lucide-react";
+import { enviarContaPdf } from "@/lib/contaPdf";
 import { EMPRESA } from "@/lib/empresa";
 import { ROTULO_FORMA, numeroVenda, pagoVenda, saldoVenda, subtotalItens, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
@@ -166,5 +167,28 @@ export function BotaoImprimirVenda({ venda, className = "btn-secundario" }: { ve
       </button>
       {area}
     </>
+  );
+}
+
+/** "Enviar conta (PDF)": no celular abre o compartilhar (WhatsApp); no computador baixa o PDF. */
+export function BotaoEnviarConta({ venda, className = "btn-secundario" }: { venda: Venda; className?: string }) {
+  const [gerando, setGerando] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={gerando}
+      onClick={async () => {
+        setGerando(true);
+        try {
+          await enviarContaPdf(venda);
+        } finally {
+          setGerando(false);
+        }
+      }}
+    >
+      <Share2 className="h-4 w-4" />
+      {gerando ? "Gerando…" : venda.status === "ABERTA" ? "Enviar conta (PDF)" : "Enviar comprovante (PDF)"}
+    </button>
   );
 }

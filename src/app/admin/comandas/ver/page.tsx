@@ -7,9 +7,9 @@ import { ArrowLeft, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/components/Vendas";
-import { BotaoAbaterValor, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
+import { BotaoAbaterValor, BotaoDesconto, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
 import { DetalheVenda } from "@/components/DetalheVenda";
-import { BotaoImprimirVenda } from "@/components/CupomVenda";
+import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, dataHoraBR } from "@/lib/format";
@@ -143,6 +143,7 @@ function VerComanda() {
               </div>
               <ResumoConta venda={c} />
               <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
+              <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
               <button className="btn-primario w-full" onClick={() => setEditando(true)}>
                 <Pencil className="h-4 w-4" />
                 Editar / cobrar comanda
@@ -201,8 +202,10 @@ function VerComanda() {
             </div>
             <ResumoConta venda={c} />
             <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
+              <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
             <BotaoPagarSeparado venda={c} />
             <BotaoAbaterValor venda={c} />
+            <BotaoDesconto venda={c} />
             <button
               className="btn-primario w-full"
               disabled={c.itens.length === 0}
@@ -212,7 +215,7 @@ function VerComanda() {
             </button>
             <p className="text-xs text-texto-suave">
               Ao finalizar, os itens saem do estoque. Dá pra receber tudo, parte, ou
-              deixar a prazo com data de vencimento. O desconto (R$ ou %) é dado na hora de finalizar.
+              deixar a prazo com data de vencimento. O desconto (R$ ou %) pode ser dado antes, em "Dar desconto", ou na hora de finalizar.
             </p>
             {permissoes.excluir && (
               <button

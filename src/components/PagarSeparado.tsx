@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { HandCoins, Minus, Plus, Users } from "lucide-react";
+import { HandCoins, Minus, Percent, Plus, Users } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { ModalPagamento, novaVenda, useAcoesVenda } from "@/components/Vendas";
 import { useDados } from "@/lib/store";
 import { brl, horaBR, paraNumero } from "@/lib/format";
-import { ROTULO_FORMA, saldoVenda, totalVenda } from "@/lib/vendas";
+import { ROTULO_FORMA, saldoVenda, subtotalItens, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import type { Venda, VendaItem } from "@/lib/types";
 
@@ -343,6 +343,113 @@ export function BotaoPagarSeparado({ venda, aoPagar }: { venda: Venda; aoPagar?:
           aoPagar?.(final);
         }}
       />
+    </>
+  );
+}
+
+/**
+ * Desconto na comanda aberta, sem finalizar: a conta impressa/enviada já sai
+ * com ele. Na hora de finalizar ainda dá pra dar mais (soma com este).
+ */
+export function BotaoDesconto({ venda }: { venda: Venda }) {
+  const { vendaPorId, salvarVenda } = useDados();
+  const [aberto, setAberto] = useState(false);
+  const [texto, setTexto] = useState("");
+  const [porcento, setPorcento] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const subtotal = subtotalItens(venda.itens);
+  const n = paraNumero(texto);
+  const valor = Math.round((porcento ? (subtotal * n) / 100 : n) * 100) / 100;
+  const pago = venda.pagamentos.reduce((s, p) => s + p.valor, 0);
+  // Não deixa o total ficar abaixo do que já foi pago.
+  const valido = valor >= 0 && valor <= subtotal - pago + 0.005;
+
+  async function salvar() {
+    const atual = vendaPorId(venda.id) ?? venda;
+    setSalvando(true);
+    try {
+      await salvarVenda({ ...atual, desconto: valor, atualizadoEm: new Date().toISOString() });
+      setAberto(false);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <>
+      <button
+        className="btn-secundario w-full"
+        onClick={() => {
+          setTexto(venda.desconto ? String(venda.desconto).replace(".", ",") : "");
+          setPorcento(false);
+          setAberto(true);
+        }}
+      >
+        <Percent className="h-4 w-4" />
+        {venda.desconto > 0 ? `Desconto: ${brl(venda.desconto)}` : "Dar desconto"}
+      </button>
+
+      <Modal
+        aberto={aberto}
+        aoFechar={() => setAberto(false)}
+        titulo={`Desconto · ${nomeComanda(venda)}`}
+        rodape={
+          <>
+            {venda.desconto > 0 && (
+              <button className="btn-secundario mr-auto" disabled={salvando} onClick={() => { setTexto("0"); setPorcento(false); }}>
+                Tirar desconto
+              </button>
+            )}
+            <button className="btn-secundario" onClick={() => setAberto(false)}>
+              Voltar
+            </button>
+            <button className="btn-primario" disabled={!valido || salvando} onClick={salvar}>
+              {salvando ? "Salvando…" : "Aplicar"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1">
+            {[
+              [false, "Em R$"],
+              [true, "Em %"],
+            ].map(([p, rotulo]) => (
+              <button
+                key={String(p)}
+                type="button"
+                onClick={() => setPorcento(p as boolean)}
+                className={`rounded-lg py-2 text-sm font-bold transition ${porcento === p ? "bg-superficie shadow-sm" : "text-texto-suave"}`}
+              >
+                {rotulo as string}
+              </button>
+            ))}
+          </div>
+          <input
+            className="campo text-lg"
+            inputMode="decimal"
+            autoFocus
+            placeholder={porcento ? "Ex.: 10" : "Ex.: 20,00"}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+          />
+          <div className="space-y-1 text-sm">
+            <p className="flex justify-between">
+              <span className="text-texto-suave">Subtotal</span>
+              <span className="tabular-nums">{brl(subtotal)}</span>
+            </p>
+            <p className="flex justify-between">
+              <span className="text-texto-suave">Desconto</span>
+              <span className="tabular-nums">− {brl(valor)}</span>
+            </p>
+            <p className="flex justify-between font-bold">
+              <span>Total da conta</span>
+              <span className="tabular-nums">{brl(Math.max(0, subtotal - valor))}</span>
+            </p>
+            {!valido && <p className="text-xs text-red-600">O desconto não pode deixar a conta abaixo do que já foi pago.</p>}
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }
