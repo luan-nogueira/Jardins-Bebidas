@@ -79,6 +79,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
   const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>();
   const [vencimentos, setVencimentos] = useState<string[]>(() => [somarDias(hojeISO(), 30)]);
   const [obs, setObs] = useState("");
+  // Taxa do boleto: entra só na conta a pagar, não no custo dos produtos.
+  const [taxa, setTaxa] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   const sugestoes = useMemo(() => {
@@ -115,6 +117,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     return { ...l, produto: p, porCx, qtd, custo, subtotal: qtd * custo };
   });
   const total = calculadas.reduce((s, l) => s + l.subtotal, 0);
+  const valorTaxa = pagamento === "PRAZO" ? Math.max(0, paraNumero(taxa)) : 0;
+  const aPagar = Math.round((total + valorTaxa) * 100) / 100;
   const valido = calculadas.length > 0 && calculadas.every((l) => l.qtd > 0 && l.produto);
 
   async function salvar() {
@@ -128,11 +132,14 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
       let contaPagarIds: string[] | undefined;
       if (pagamento === "PRAZO" && total > 0) {
         contaPagarIds = await criarContasPrazo(salvarContaPagar, {
-          valorTotal: Math.round(total * 100) / 100,
+          valorTotal: aPagar,
           vencimentos,
           descricao,
           fornecedor,
-          obs: obs || undefined,
+          obs:
+            [valorTaxa > 0 ? `Nota ${brl(total)} + taxa do boleto ${brl(valorTaxa)}` : "", obs.trim()]
+              .filter(Boolean)
+              .join(" · ") || undefined,
           compraId,
         });
       }
@@ -278,8 +285,28 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           setFormaAVista={setFormaAVista}
           vencimentos={vencimentos}
           setVencimentos={setVencimentos}
-          valorTotal={Math.round(total * 100) / 100}
+          valorTotal={aPagar}
         />
+      )}
+
+      {total > 0 && pagamento === "PRAZO" && (
+        <div>
+          <label className="rotulo" htmlFor="ent-taxa">Taxa do boleto (R$)</label>
+          <input
+            id="ent-taxa"
+            className="campo"
+            inputMode="decimal"
+            placeholder="opcional, ex.: 1,51"
+            value={taxa}
+            onChange={(e) => setTaxa(e.target.value)}
+          />
+          {valorTaxa > 0 && (
+            <p className="mt-1 text-xs text-texto-suave">
+              Valor a pagar: <span className="font-bold text-texto">{brl(aPagar)}</span> (nota {brl(total)} + taxa{" "}
+              {brl(valorTaxa)}). O custo dos produtos continua o da nota.
+            </p>
+          )}
+        </div>
       )}
 
       <div>
