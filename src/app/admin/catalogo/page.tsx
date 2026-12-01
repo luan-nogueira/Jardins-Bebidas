@@ -113,7 +113,7 @@ function CatalogoAdmin() {
 
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 border-b border-borda px-4 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[12rem] flex-1">
               <h2 className="text-sm font-bold">O que aparece no catálogo</h2>
               <p className="text-xs text-texto-suave">Por categoria. Produto a produto, use a tela Produtos.</p>
             </div>

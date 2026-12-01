@@ -164,7 +164,8 @@ export function DetalheVenda({
                     onClick={() => setTrocando(p)}
                   >
                     <ArrowLeftRight className="h-3 w-3" />
-                    Trocar forma
+                    <span className="sm:hidden">Trocar</span>
+                    <span className="hidden sm:inline">Trocar forma</span>
                   </button>
                 )}
               </div>

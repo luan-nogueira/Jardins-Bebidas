@@ -87,14 +87,19 @@ function VerComanda() {
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-black md:text-2xl">{nomeComanda(c)}</h1>
+          <h1 className="line-clamp-2 text-xl leading-tight font-black md:text-2xl">{nomeComanda(c)}</h1>
           <p className="text-xs text-texto-suave">
             Comanda {numeroVenda(c.numero)} · aberta {dataHoraBR(c.abertaEm)}
           </p>
         </div>
-        <button className="btn-secundario ml-auto shrink-0" onClick={() => setEditando((e) => !e)}>
+        <button
+          className="btn-secundario ml-auto shrink-0"
+          onClick={() => setEditando((e) => !e)}
+          aria-label={editando ? "Só visualizar" : "Editar / cobrar"}
+          title={editando ? "Só visualizar" : "Editar / cobrar"}
+        >
           {editando ? <Eye className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-          {editando ? "Só visualizar" : "Editar / cobrar"}
+          <span className="hidden sm:inline">{editando ? "Só visualizar" : "Editar / cobrar"}</span>
         </button>
       </div>
 

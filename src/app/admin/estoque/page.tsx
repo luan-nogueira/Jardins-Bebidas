@@ -229,7 +229,7 @@ function EstoquePageInterno() {
 
       {qtdDivergentes > 0 && (
         <div className="mx-4 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-ouro-300 bg-ouro-50 dark:border-ouro-800 px-4 py-3 text-sm dark:bg-ouro-900/20 md:mx-6">
-          <span className="min-w-0 flex-1">
+          <span className="w-full min-w-0 sm:w-auto sm:flex-1">
             <span className="block font-semibold">
               {qtdDivergentes} produto(s) com o estoque diferente da soma de entradas e saídas
             </span>
@@ -313,7 +313,7 @@ function EstoquePageInterno() {
               <p className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
                 Estoque a preço de custo
               </p>
-              <p className="mt-1 text-xl font-black tabular-nums">
+              <p className="mt-1 text-lg font-black tabular-nums sm:text-xl">
                 {brl(valorEstoque.custo)}
               </p>
               {valorEstoque.semCusto > 0 && (
@@ -331,7 +331,7 @@ function EstoquePageInterno() {
             <p className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
               Estoque a preço de venda
             </p>
-            <p className="mt-1 text-xl font-black tabular-nums">
+            <p className="mt-1 text-lg font-black tabular-nums sm:text-xl">
               {brl(valorEstoque.venda)}
             </p>
           </div>

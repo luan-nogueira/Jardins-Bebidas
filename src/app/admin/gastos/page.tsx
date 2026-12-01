@@ -609,7 +609,7 @@ function Gastos() {
                         forma: nome === CATEGORIA_FORNECEDOR ? "BOLETO" : form.forma === "BOLETO" ? "PIX" : form.forma,
                       })
                     }
-                    className={`flex h-11 items-center gap-1.5 rounded-xl border px-2 text-left text-[11px] leading-tight font-bold transition active:scale-95 ${
+                    className={`flex h-14 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 text-center text-[11px] leading-tight font-bold transition active:scale-95 sm:h-11 sm:flex-row sm:justify-start sm:gap-1.5 sm:px-2 sm:text-left ${
                       ativo
                         ? "border-acento bg-acento text-acento-texto shadow-md"
                         : "border-borda bg-superficie text-texto-suave hover:border-acento"
@@ -624,7 +624,7 @@ function Gastos() {
                 <button
                   type="button"
                   onClick={() => setTodasCategorias((v) => !v)}
-                  className="flex h-11 items-center justify-center gap-1 rounded-xl border border-dashed border-borda px-2 text-[11px] font-bold text-texto-suave transition hover:border-acento"
+                  className="flex h-14 items-center justify-center gap-1 rounded-xl border border-dashed border-borda px-2 text-[11px] font-bold text-texto-suave transition hover:border-acento sm:h-11"
                 >
                   {todasCategorias ? (
                     <>
@@ -875,10 +875,12 @@ function Gastos() {
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Metrica rotulo="Entrou" valor={brl(totalEntrou)} detalhe="vendas recebidas" />
             <Metrica rotulo="Saiu" valor={brl(totalSaiu)} detalhe={`${saidas.length} lançamento(s)`} />
-            <Metrica rotulo="Saldo" valor={brl(totalEntrou - totalSaiu)} destaque />
+            <div className="col-span-2 sm:col-span-1">
+              <Metrica rotulo="Saldo" valor={brl(totalEntrou - totalSaiu)} destaque />
+            </div>
           </div>
 
           <ResultadoMes resultado={resultadoDoMes(totalEntrou, saidas, bafoVendidoNoMes(mes, vendas))} />
