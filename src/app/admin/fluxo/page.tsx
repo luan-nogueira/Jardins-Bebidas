@@ -22,7 +22,7 @@ import { BarrasHorizontais, CartaoGrafico, SemDados } from "@/components/Grafico
 import { useDados } from "@/lib/store";
 import { brl, dataBR, hojeISO } from "@/lib/format";
 import { FORMAS, ROTULO_FORMA, diaLocal } from "@/lib/vendas";
-import { CAIXA_DA_LOJA, entradasDoMes, grupoSaida, nomeMes, bafoVendidoNoMes, resultadoDoMes, saidasDoMes } from "@/lib/gastos";
+import { CAIXA_DA_LOJA, entradasDoMes, grupoSaida, nomeMes, resultadoDoMes, saidasDoMes } from "@/lib/gastos";
 import { ResultadoMes } from "@/components/ResultadoMes";
 import { baixarPdfForma } from "@/lib/relatorioForma";
 import type { FormaPagamento } from "@/lib/types";
@@ -74,17 +74,17 @@ interface Dia {
 
 function resumoDoMes(
   mes: string,
-  dados: Pick<ReturnType<typeof useDados>, "vendas" | "contasPagar" | "movimentos">,
+  dados: Pick<ReturnType<typeof useDados>, "vendas" | "contasPagar" | "movimentos" | "fornecedores">,
 ) {
   const entradas = entradasDoMes(mes, dados.vendas);
-  const saidas = saidasDoMes(mes, dados.contasPagar, dados.movimentos);
+  const saidas = saidasDoMes(mes, dados.contasPagar, dados.movimentos, dados.fornecedores);
   const entrou = entradas.reduce((s, e) => s + e.valor, 0);
   const saiu = saidas.reduce((s, x) => s + x.valor, 0);
   return { entradas, saidas, entrou, saiu };
 }
 
 function Fluxo() {
-  const { vendas, contasPagar, movimentos } = useDados();
+  const { vendas, contasPagar, movimentos, fornecedores } = useDados();
   const { ehAdmin } = useAuth();
   const mesAtual = hojeISO().slice(0, 7);
   const [mes, setMes] = useState(mesAtual);
@@ -100,12 +100,12 @@ function Fluxo() {
   }
 
   const atual = useMemo(
-    () => resumoDoMes(mes, { vendas, contasPagar, movimentos }),
-    [mes, vendas, contasPagar, movimentos],
+    () => resumoDoMes(mes, { vendas, contasPagar, movimentos, fornecedores }),
+    [mes, vendas, contasPagar, movimentos, fornecedores],
   );
   const anterior = useMemo(
-    () => resumoDoMes(somarMes(mes, -1), { vendas, contasPagar, movimentos }),
-    [mes, vendas, contasPagar, movimentos],
+    () => resumoDoMes(somarMes(mes, -1), { vendas, contasPagar, movimentos, fornecedores }),
+    [mes, vendas, contasPagar, movimentos, fornecedores],
   );
   const { entradas, saidas, entrou, saiu } = atual;
   const saldo = entrou - saiu;
@@ -254,7 +254,7 @@ function Fluxo() {
           />
         </div>
 
-        <ResultadoMes resultado={resultadoDoMes(entrou, saidas, bafoVendidoNoMes(mes, vendas))} />
+        <ResultadoMes resultado={resultadoDoMes(entrou, saidas, mes, vendas)} />
 
         {/* Uma caixinha por forma de recebimento */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

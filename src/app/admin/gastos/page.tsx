@@ -45,7 +45,6 @@ import {
   exportarPrestacaoContas,
   iconeGasto,
   nomeMes,
-  bafoVendidoNoMes,
   resultadoDoMes,
   saidasDoMes,
   type Saida,
@@ -152,7 +151,7 @@ function Gastos() {
     if (form.fornecedor && !nomes.has(chave(form.fornecedor))) nomes.set(chave(form.fornecedor), form.fornecedor);
     return [...nomes.values()];
   }, [fornecedores, form.fornecedor]);
-  const saidas = useMemo(() => saidasDoMes(mes, contasPagar, movimentos), [mes, contasPagar, movimentos]);
+  const saidas = useMemo(() => saidasDoMes(mes, contasPagar, movimentos, fornecedores), [mes, contasPagar, movimentos, fornecedores]);
   const entradas = useMemo(() => entradasDoMes(mes, vendas), [mes, vendas]);
   const totalSaiu = saidas.reduce((s, x) => s + x.valor, 0);
   const totalEntrou = entradas.reduce((s, x) => s + x.valor, 0);
@@ -883,7 +882,7 @@ function Gastos() {
             </div>
           </div>
 
-          <ResultadoMes resultado={resultadoDoMes(totalEntrou, saidas, bafoVendidoNoMes(mes, vendas))} />
+          <ResultadoMes resultado={resultadoDoMes(totalEntrou, saidas, mes, vendas)} />
 
           <div className="flex flex-wrap gap-2">
             <button

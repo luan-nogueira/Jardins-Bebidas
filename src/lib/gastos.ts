@@ -22,8 +22,8 @@ import {
 } from "lucide-react";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseConfigurado, getDb } from "./firebase";
-import { FORMAS, ROTULO_FORMA, diaLocal } from "./vendas";
-import type { ContaPagar, EstoqueMovimento, FormaPagamento, Venda } from "./types";
+import { FORMAS, ROTULO_FORMA, custoVenda, diaLocal, totalVenda } from "./vendas";
+import type { ContaPagar, EstoqueMovimento, FormaPagamento, Fornecedor, Venda } from "./types";
 
 /**
  * Gastos do dia a dia — o que o sócio antes jogava no grupo do WhatsApp
@@ -138,11 +138,30 @@ export function bafoVendidoNoMes(mes: string, vendas: Venda[]): number {
 }
 
 /**
- * Entrou − Bafo = venda da loja; − reposição = lucro bruto; − despesas fixas = lucro líquido.
- * Sangria e retirada ficam de fora. O Bafo é de outra pessoa: o que foi repassado
- * sai da venda (vendeu X, repassou X), então não mexe no lucro da loja.
+ * Regra do Nilo (01/12/2026): lucro bruto é o lucro da venda, venda − custo dos
+ * produtos vendidos; − despesas fixas = lucro líquido. A venda bruta tem o
+ * capital (custo) e o lucro, então ela não é o lucro. A reposição (compra de
+ * mercadoria) vira custo quando o produto é vendido, por isso fica fora da conta.
+ *
+ * Mês com fechamento do sistema antigo (planilha, sem custo por produto): não
+ * dá pra saber o custo do que foi vendido, então segue a conta antiga,
+ * entrou − Bafo − reposição.
+ *
+ * Sangria e retirada ficam de fora. O Bafo é de outra pessoa: sai da venda.
  */
-export function resultadoDoMes(entrou: number, saidas: Saida[], bafoVendido = 0) {
+export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, vendas: Venda[]) {
+  const bafoVendido = bafoVendidoNoMes(mes, vendas);
+  const doMes = vendas.filter(
+    (v) => v.status === "FINALIZADA" && !!v.finalizadaEm && diaLocal(v.finalizadaEm).startsWith(mes),
+  );
+  const porPlanilha = doMes.some((v) => v.vendaSistema !== undefined);
+  const vendaBruta = doMes.reduce((s, v) => s + totalVenda(v), 0);
+  let custo = 0;
+  let semCusto = 0;
+  for (const v of doMes) {
+    custo += custoVenda({ itens: v.itens.filter((i) => !ehItemBafo(i.nome)) });
+    for (const i of v.itens) if (!ehItemBafo(i.nome) && i.produtoId !== "entrada-manual" && !(i.custoUn > 0)) semCusto += i.qtd * i.precoUn;
+  }
   const soma: Record<GrupoDespesa, number> = { REPOSICAO: 0, FIXA: 0, FORA: 0 };
   let sangria = 0;
   let retirada = 0;
@@ -158,11 +177,15 @@ export function resultadoDoMes(entrou: number, saidas: Saida[], bafoVendido = 0)
   }
   // Nas planilhas o Bafo vem misturado no total do dia: aí o repasse é a melhor
   // medida do que ele vendeu. Com venda no sistema, usa o maior dos dois.
-  const bafo = Math.max(bafoVendido, bafoRepassado);
-  const vendaLoja = entrou - bafo;
-  const lucroBruto = vendaLoja - soma.REPOSICAO;
+  const bafo = porPlanilha ? Math.max(bafoVendido, bafoRepassado) : bafoVendido;
+  const vendaLoja = (porPlanilha ? entrou : vendaBruta) - bafo;
+  const lucroBruto = porPlanilha ? vendaLoja - soma.REPOSICAO : vendaLoja - custo;
   return {
+    porPlanilha,
     entrou,
+    vendaBruta,
+    custo,
+    semCusto: Math.round(semCusto * 100) / 100,
     bafo,
     bafoVendido,
     bafoRepassado,
@@ -214,8 +237,10 @@ export function saidasDoMes(
   mes: string,
   contas: ContaPagar[],
   movimentos: EstoqueMovimento[],
+  fornecedores: Pick<Fornecedor, "id" | "nome">[] = [],
 ): Saida[] {
   const doMes = (dia: string) => dia.startsWith(mes);
+  const nomeFornecedor = (id?: string) => (id ? fornecedores.find((f) => f.id === id)?.nome : undefined);
   const saidas: Saida[] = [];
 
   for (const c of contas) {
@@ -227,7 +252,10 @@ export function saidasDoMes(
       dia,
       descricao: c.descricao,
       categoria: c.categoria ?? (c.compraId ? CATEGORIA_MERCADORIA : "Contas a pagar"),
-      fornecedor: c.categoria === CATEGORIA_FORNECEDOR ? c.fornecedorNome : undefined,
+      fornecedor:
+        c.categoria === CATEGORIA_FORNECEDOR || c.compraId
+          ? (c.fornecedorNome ?? nomeFornecedor(c.fornecedorId))
+          : undefined,
       valor: c.valor,
       forma: c.forma ? ROTULO_FORMA_GASTO[c.forma] : "",
       pagoPor: c.pagoPor ?? CAIXA_DA_LOJA,
@@ -252,11 +280,14 @@ export function saidasDoMes(
       atual.valor += valor;
       continue;
     }
+    // A nota de entrada soma no fornecedor dela (ex.: nota da Ambev junto da Ambev).
+    const fornecedor = nomeFornecedor(m.fornecedorId);
     notas.set(chave, {
       id: `compra-${chave}`,
       dia: m.data,
-      descricao: m.nota ? `Nota ${m.nota}` : `Compra: ${m.produtoNome}`,
+      descricao: `${m.nota ? `Nota ${m.nota}` : `Compra: ${m.produtoNome}`}${fornecedor ? ` (${fornecedor})` : ""}`,
       categoria: CATEGORIA_MERCADORIA,
+      fornecedor,
       valor,
       forma: "À vista",
       pagoPor: CAIXA_DA_LOJA,
