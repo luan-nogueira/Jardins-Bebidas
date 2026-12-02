@@ -88,7 +88,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     if (!termo) return [];
     return produtos
       .filter((p) => p.ativo && temPalavras(p.nome, termo))
-      .slice(0, 8);
+      .slice(0, 40);
   }, [produtos, busca]);
 
   function adicionar(p: Produto) {
