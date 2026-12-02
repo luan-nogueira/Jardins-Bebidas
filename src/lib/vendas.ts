@@ -133,7 +133,7 @@ export function adicionarMaco(itens: VendaItem[], produto: Produto, qtd = 1): Ve
     ...itens,
     {
       produtoId: produto.id,
-      nome: `${produto.nome} (maço)`,
+      nome: `${produto.nome} (${vendePorMaco(produto) ? "maço" : `caixa c/${produto.unPorCaixa}`})`,
       categoria: produto.categoria || "Sem categoria",
       qtd,
       precoUn: preco,

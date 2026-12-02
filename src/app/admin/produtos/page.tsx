@@ -548,6 +548,25 @@ function ProdutosPageInterno() {
                 onChange={(e) => setForm({ ...form, precoRetirada: e.target.value })}
               />
             </div>
+            {!/tabac|cigar|fumo/i.test(`${form.categoria} ${form.nome}`) && paraNumero(form.unPorCaixa) > 1 && (
+              <div>
+                <label className="rotulo" htmlFor="preco-caixa">
+                  Caixa fechada na retirada (R$) — opcional
+                </label>
+                <input
+                  id="preco-caixa"
+                  className="campo"
+                  inputMode="decimal"
+                  placeholder="Ex.: 78,00"
+                  value={form.precoPacote}
+                  onChange={(e) => setForm({ ...form, precoPacote: e.target.value })}
+                />
+                <p className="mt-1 text-xs text-texto-suave">
+                  Preço da caixa com {form.unPorCaixa} unidades pra levar. Na Retirada, o botão &quot;+cx&quot; cobra
+                  esse valor. Sem preencher, a caixa sai pelo preço da unidade × {form.unPorCaixa}.
+                </p>
+              </div>
+            )}
             {/tabac|cigar|fumo/i.test(`${form.categoria} ${form.nome}`) && (
               <div>
                 <label className="rotulo" htmlFor="preco-maco">

@@ -136,6 +136,10 @@ export function SeletorProdutos({
     setToques((t) => ({ id: p.id, n: t.id === p.id ? t.n + 1 : 1 }));
     aoEscolher({ ...p, precoUn: v, precoRetirada: undefined }, 1);
   }
+  /** Na retirada, produto com preço de caixa fechada (ex.: fardo de latão a R$ 78) vende a caixa por esse preço. */
+  function caixaFechada(p: Produto) {
+    return retirada && !!aoEscolherMaco && (p.precoPacote ?? 0) > 0 && p.unPorCaixa > 1 && !vendePorMaco(p);
+  }
   function escolher(p: Produto, qtd = 1) {
     if (p.precoVariavel) {
       perguntouEm.current = Date.now();
@@ -261,6 +265,12 @@ export function SeletorProdutos({
               preco={precoDe(p, retirada)}
               toques={toques.id === p.id ? toques.n : 0}
               aoEscolher={(qtd) => escolher(p, qtd)}
+              precoCaixa={caixaFechada(p) ? precoMaco(p) : undefined}
+              aoCaixa={() => {
+                if (!caixaFechada(p)) return escolher(p, p.unPorCaixa);
+                setToques((t) => ({ id: p.id, n: t.id === p.id ? t.n + 1 : 1 }));
+                aoEscolherMaco?.(p);
+              }}
             />
           ))}
         </div>
@@ -324,12 +334,17 @@ function CartaoProduto({
   preco,
   toques,
   aoEscolher,
+  precoCaixa,
+  aoCaixa,
 }: {
   produto: Produto;
   preco: number;
   /** Muda a cada toque nesse produto — reinicia o "pulo" do ícone. */
   toques: number;
   aoEscolher: (qtd: number) => void;
+  /** Preço próprio da caixa fechada (só na retirada); sem ele a caixa sai unidade × quantidade. */
+  precoCaixa?: number;
+  aoCaixa: () => void;
 }) {
   const nivel = COR_NIVEL[nivelEstoque(p)];
   const temCaixa = p.unPorCaixa > 1;
@@ -368,12 +383,13 @@ function CartaoProduto({
         {temCaixa && !vendePorMaco(p) && !p.precoVariavel && (
           <button
             type="button"
-            onClick={() => aoEscolher(p.unPorCaixa)}
+            onClick={aoCaixa}
             className="shrink-0 rounded-lg bg-acento/10 px-2 py-1.5 text-[11px] font-black text-acento transition hover:bg-acento hover:text-acento-texto active:scale-95"
-            title={`Adicionar 1 caixa (${p.unPorCaixa} un) · ${brl(preco * p.unPorCaixa)}`}
+            title={`Adicionar 1 caixa (${p.unPorCaixa} un) · ${brl(precoCaixa ?? preco * p.unPorCaixa)}`}
             aria-label={`Adicionar 1 caixa de ${p.nome} (${p.unPorCaixa} unidades)`}
           >
             +cx {p.unPorCaixa}
+            {precoCaixa !== undefined && <span className="ml-1 font-bold">{brl(precoCaixa)}</span>}
           </button>
         )}
       </div>
