@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   BellRing,
   ChefHat,
   CheckCheck,
@@ -403,7 +404,7 @@ interface Linha {
 
 function MesaAberta({ id }: { id: string }) {
   const router = useRouter();
-  const { vendaPorId, pedidos, salvarPedido, salvarVenda, carregando } = useDados();
+  const { vendas, vendaPorId, pedidos, salvarPedido, salvarVenda, carregando } = useDados();
   const { finalizar, cancelar } = useAcoesVenda();
   const { permissoes, ehGarcom } = useAuth();
   const quem = useQuemSou();
@@ -424,6 +425,9 @@ function MesaAberta({ id }: { id: string }) {
   const [cancelandoMesa, setCancelandoMesa] = useState(false);
   const [motivoMesa, setMotivoMesa] = useState("");
   const [vendoConta, setVendoConta] = useState(false);
+  const [trocandoMesa, setTrocandoMesa] = useState(false);
+  const [novaMesa, setNovaMesa] = useState("");
+  const [movendo, setMovendo] = useState(false);
 
   const daMesa = useMemo(
     () => pedidos.filter((p) => p.vendaId === id).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)),
@@ -508,6 +512,27 @@ function MesaAberta({ id }: { id: string }) {
       setTimeout(() => setAviso(""), 3000);
     } finally {
       setEnviando(false);
+    }
+  }
+
+  // Quem já está na mesa de destino (agora a mesa pode ter várias comandas).
+  const destino = novaMesa.trim();
+  const noDestino = destino
+    ? vendas.filter((v) => v.tipo === "COMANDA" && v.status === "ABERTA" && v.mesa === destino && v.id !== c.id)
+    : [];
+
+  async function trocarMesa() {
+    if (!destino || destino === c.mesa) return;
+    setMovendo(true);
+    try {
+      await salvarVenda({ ...(vendaPorId(c.id) ?? c), mesa: destino, atualizadoEm: new Date().toISOString() });
+      // Pedidos ainda na cozinha passam a mostrar a mesa nova.
+      for (const p of daMesa.filter(pedidoEmAndamento)) await salvarPedido({ ...p, mesa: destino });
+      setTrocandoMesa(false);
+      setAviso(`Comanda passou pra mesa ${destino}`);
+      setTimeout(() => setAviso(""), 3000);
+    } finally {
+      setMovendo(false);
     }
   }
 
@@ -688,6 +713,16 @@ function MesaAberta({ id }: { id: string }) {
                   Outra comanda nesta mesa
                 </Link>
               )}
+              <button
+                className="btn-secundario w-full"
+                onClick={() => {
+                  setNovaMesa("");
+                  setTrocandoMesa(true);
+                }}
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+                Trocar de mesa
+              </button>
               <BotaoPagarSeparado
                 venda={c}
                 aoPagar={(v) => {
@@ -810,6 +845,44 @@ function MesaAberta({ id }: { id: string }) {
       </Modal>
 
       <ModalCancelarPedido alvo={cancelandoPedido} aoFechar={() => setCancelandoPedido(null)} />
+
+      <Modal
+        aberto={trocandoMesa}
+        aoFechar={() => setTrocandoMesa(false)}
+        titulo={`Trocar de mesa · ${nomeComanda(c)}`}
+        rodape={
+          <>
+            <button className="btn-secundario" onClick={() => setTrocandoMesa(false)}>
+              Cancelar
+            </button>
+            <button className="btn-primario" disabled={!destino || destino === c.mesa || movendo} onClick={trocarMesa}>
+              {movendo ? "Trocando…" : destino ? `Passar pra mesa ${destino}` : "Trocar"}
+            </button>
+          </>
+        }
+      >
+        <label className="mb-1.5 block text-xs font-bold text-texto-suave" htmlFor="nova-mesa">
+          Pra qual mesa?
+        </label>
+        <input
+          id="nova-mesa"
+          className="campo text-center text-2xl font-black"
+          inputMode="numeric"
+          placeholder="Ex.: 12"
+          value={novaMesa}
+          onChange={(e) => setNovaMesa(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && trocarMesa()}
+        />
+        <p className="mt-3 text-xs text-texto-suave">
+          A conta, os pedidos e o que já foi pago vão junto. Os pedidos na cozinha passam a mostrar a mesa nova.
+        </p>
+        {noDestino.length > 0 && (
+          <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            A mesa {destino} já tem comanda ({noDestino.map((v) => v.clienteNome ?? numeroVenda(v.numero)).join(", ")}). Esta vai
+            pra lá como uma comanda separada.
+          </p>
+        )}
+      </Modal>
 
       <ModalPagamento
         aberto={fechando}
