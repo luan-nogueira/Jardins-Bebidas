@@ -26,7 +26,8 @@ import { useAuth } from "@/lib/auth";
 import { dataBR, horaBR, hojeISO } from "@/lib/format";
 import { diaLocal, numeroVenda } from "@/lib/vendas";
 import { ROTULO_STATUS_PEDIDO, comStatus, itensAtivos, minutosDesde, nivelEspera } from "@/lib/pedidos";
-import type { Pedido, PedidoStatus } from "@/lib/types";
+import { ROTULO_SETOR, type Pedido, type PedidoStatus, type SetorPedido } from "@/lib/types";
+import { setorDe } from "@/lib/pedidos";
 
 export default function CozinhaPage() {
   return (
@@ -138,6 +139,8 @@ const TEXTO_ESPERA = {
   atrasado: "text-red-600 dark:text-red-400",
 };
 
+const CHAVE_SETOR = "jardins-cozinha-setor";
+
 /** Quanto tempo a tela de aviso (novo pedido / cancelado) fica antes de sumir. */
 const DURACAO_ALERTA = 6000;
 
@@ -148,8 +151,26 @@ function nomeDoPedido(p: Pedido) {
 function Painel() {
   const { pedidos, vendas, salvarPedido, carregando } = useDados();
   const nomePessoa = useNomePessoa();
-  const { permissoes } = useAuth();
+  const { permissoes, perfil } = useAuth();
   const agora = useAgora(15_000);
+  // Cada tela mostra um setor: o do login (Equipe) ou o último escolhido aqui.
+  const [setor, setSetor] = useState<SetorPedido>("COZINHA");
+  const setorRef = useRef<SetorPedido>("COZINHA");
+  setorRef.current = setor;
+  useEffect(() => {
+    let salvo: string | null = null;
+    try {
+      salvo = localStorage.getItem(CHAVE_SETOR);
+    } catch {}
+    const inicial = perfil?.setorPedidos ?? (salvo === "CHURRASQUEIRA" ? "CHURRASQUEIRA" : "COZINHA");
+    setSetor(inicial);
+  }, [perfil?.setorPedidos]);
+  function escolherSetor(s: SetorPedido) {
+    setSetor(s);
+    try {
+      localStorage.setItem(CHAVE_SETOR, s);
+    } catch {}
+  }
   const [colunaCelular, setColunaCelular] = useState<PedidoStatus>("NOVO");
   const [cancelando, setCancelando] = useState<AlvoCancelamento | null>(null);
   const [som, setSom] = useState(false);
@@ -168,13 +189,14 @@ function Painel() {
   somRef.current = som;
   autoRef.current = autoImprimir;
 
-  const ativos = useMemo(
+  const emAndamento = useMemo(
     () =>
       pedidos
         .filter((p) => p.status === "NOVO" || p.status === "PREPARANDO" || p.status === "PRONTO")
         .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)),
     [pedidos],
   );
+  const ativos = useMemo(() => emAndamento.filter((p) => setorDe(p) === setor), [emAndamento, setor]);
 
   /** O navegador só libera som depois de um toque na tela. */
   const garantirAudio = useCallback(() => {
@@ -220,10 +242,10 @@ function Painel() {
       cancelVistos.current = new Set(chaveCancel);
       return;
     }
-    const chegaram = pedidos.filter((p) => p.status === "NOVO" && !vistos.current!.has(p.id));
+    const chegaram = pedidos.filter((p) => p.status === "NOVO" && !vistos.current!.has(p.id) && setorDe(p) === setorRef.current);
     pedidos.forEach((p) => vistos.current!.add(p.id));
 
-    const cancelNovos = pedidos.flatMap((p) => {
+    const cancelNovos = pedidos.filter((p) => setorDe(p) === setorRef.current).flatMap((p) => {
       const itens = p.itens.filter((it, i) => it.cancelado && !cancelVistos.current.has(`${p.id}:${i}`));
       return itens.length ? [{ pedido: p, itens }] : [];
     });
@@ -271,7 +293,7 @@ function Painel() {
   useEffect(() => {
     const t = setInterval(() => {
       const limite = new Date(Date.now() - 2 * 60_000).toISOString();
-      if (pedidosRef.current.some((p) => p.status === "NOVO" && p.criadoEm < limite)) tocar("curto");
+      if (pedidosRef.current.some((p) => p.status === "NOVO" && p.criadoEm < limite && setorDe(p) === setorRef.current)) tocar("curto");
     }, 45_000);
     return () => clearInterval(t);
   }, [tocar]);
@@ -321,10 +343,12 @@ function Painel() {
   // Cancelamentos dos últimos 20 min — pra cozinha parar de preparar.
   const cancelamentos = useMemo(() => {
     const desde = new Date(agora - 20 * 60_000).toISOString();
-    return pedidos.flatMap((p) =>
-      p.itens.filter((i) => i.cancelado && (i.canceladoEm ?? "") >= desde).map((i) => ({ pedido: p, item: i })),
-    );
-  }, [pedidos, agora]);
+    return pedidos
+      .filter((p) => setorDe(p) === setor)
+      .flatMap((p) =>
+        p.itens.filter((i) => i.cancelado && (i.canceladoEm ?? "") >= desde).map((i) => ({ pedido: p, item: i })),
+      );
+  }, [pedidos, agora, setor]);
 
   async function mover(p: Pedido, status: PedidoStatus) {
     await salvarPedido(comStatus(p, status));
@@ -364,7 +388,7 @@ function Painel() {
         <div className="fundo-barra sticky top-0 z-10 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-barra-texto shadow-lg md:px-6">
           <p className="flex items-center gap-2 text-2xl font-black">
             <ChefHat className="h-7 w-7" />
-            COZINHA
+            {setor === "CHURRASQUEIRA" ? "CHURRASQUEIRA" : "COZINHA"}
           </p>
           <p className="text-3xl font-black tabular-nums">{horaBR(new Date(agora).toISOString())}</p>
           <div className="flex gap-4 text-sm font-bold">
@@ -375,8 +399,28 @@ function Painel() {
           <div className="ml-auto">{botoes}</div>
         </div>
       ) : (
-        <Cabecalho titulo="Cozinha" subtitulo={`${ativos.length} pedido(s) em andamento · atualiza sozinho`} acao={botoes} />
+        <Cabecalho titulo={ROTULO_SETOR[setor]} subtitulo={`${ativos.length} pedido(s) em andamento · atualiza sozinho`} acao={botoes} />
       )}
+
+      <div className="mx-4 mb-3 grid max-w-sm grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1 md:mx-6" role="group" aria-label="Setor">
+        {(["COZINHA", "CHURRASQUEIRA"] as const).map((s) => {
+          const n = emAndamento.filter((p) => setorDe(p) === s).length;
+          return (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={setor === s}
+              onClick={() => escolherSetor(s)}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold transition ${
+                setor === s ? "bg-superficie shadow-sm" : "text-texto-suave"
+              }`}
+            >
+              {ROTULO_SETOR[s]}
+              {n > 0 && <span className="rounded-full bg-acento px-1.5 text-[11px] text-acento-texto">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
 
       {cancelamentos.length > 0 && (
         <div
@@ -666,7 +710,7 @@ function Historico() {
                   <p className="font-bold">
                     {p.mesa ? `Mesa ${p.mesa}` : (p.clienteNome ?? "—")} · {numeroVenda(p.comandaNumero)} · pedido {p.sequencia}
                   </p>
-                  <ChipPedido status={p.status} />
+                  <ChipPedido status={p.status} setor={p.setor} />
                   <span className="ml-auto text-xs text-texto-suave tabular-nums">
                     {horaBR(p.criadoEm)}
                     {preparo !== null && ` · pronto em ${preparo} min`}

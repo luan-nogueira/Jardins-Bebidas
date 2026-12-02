@@ -34,7 +34,7 @@ import { useAuth } from "@/lib/auth";
 import { brl, horaBR } from "@/lib/format";
 import { adicionarItem, adicionarMaco, numeroVenda, pagoVenda, saldoVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
 import { comStatus, minutosDesde, nomeComanda, pedidoEmAndamento } from "@/lib/pedidos";
-import type { Pedido, Produto, Venda } from "@/lib/types";
+import { ROTULO_SETOR, type Pedido, type Produto, type SetorPedido, type Venda } from "@/lib/types";
 
 export default function GarcomPage() {
   return (
@@ -370,6 +370,7 @@ function MesaAberta({ id }: { id: string }) {
   const [revisando, setRevisando] = useState(false);
   const [carrinho, setCarrinho] = useState<Linha[]>([]);
   const [obsGeral, setObsGeral] = useState("");
+  const [setor, setSetor] = useState<SetorPedido>("COZINHA");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [cancelandoPedido, setCancelandoPedido] = useState<AlvoCancelamento | null>(null);
@@ -438,6 +439,7 @@ function MesaAberta({ id }: { id: string }) {
           obs: l.obs.trim() || undefined,
         })),
         obs: obsGeral.trim() || undefined,
+        ...(setor === "CHURRASQUEIRA" && { setor }),
         status: "NOVO",
         criadoEm: agoraIso,
         atualizadoEm: agoraIso,
@@ -449,9 +451,10 @@ function MesaAberta({ id }: { id: string }) {
       await salvarVenda({ ...(vendaPorId(c.id) ?? c), itens, atualizadoEm: agoraIso });
       setCarrinho([]);
       setObsGeral("");
+      setSetor("COZINHA");
       setRevisando(false);
       setMontando(false);
-      setAviso(`Pedido ${pedido.sequencia} enviado pra cozinha`);
+      setAviso(`Pedido ${pedido.sequencia} enviado pra ${setor === "CHURRASQUEIRA" ? "churrasqueira" : "cozinha"}`);
       setTimeout(() => setAviso(""), 3000);
     } finally {
       setEnviando(false);
@@ -564,7 +567,7 @@ function MesaAberta({ id }: { id: string }) {
                   >
                     <div className="mb-2 flex items-center gap-2">
                       <p className="font-bold">Pedido {p.sequencia}</p>
-                      <ChipPedido status={p.status} />
+                      <ChipPedido status={p.status} setor={p.setor} />
                       <span className="ml-auto text-xs text-texto-suave tabular-nums">
                         {horaBR(p.criadoEm)}
                         {pedidoEmAndamento(p) && ` · ${min} min`}
@@ -673,11 +676,25 @@ function MesaAberta({ id }: { id: string }) {
             </button>
             <button className="btn-primario" disabled={enviando || carrinho.length === 0} onClick={enviar}>
               <Send className="h-4 w-4" />
-              Enviar pra cozinha
+              {setor === "CHURRASQUEIRA" ? "Enviar pra churrasqueira" : "Enviar pra cozinha"}
             </button>
           </>
         }
       >
+        <p className="mb-1.5 text-xs font-bold text-texto-suave">Enviar para</p>
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Enviar para">
+          {(["COZINHA", "CHURRASQUEIRA"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={setor === s}
+              onClick={() => setSetor(s)}
+              className={`rounded-lg py-2 text-sm font-bold transition ${setor === s ? "bg-superficie shadow-sm" : "text-texto-suave"}`}
+            >
+              {ROTULO_SETOR[s]}
+            </button>
+          ))}
+        </div>
         <ul className="space-y-3">
           {carrinho.map((l) => (
             <li key={l.chave} className="rounded-xl border border-borda p-3">

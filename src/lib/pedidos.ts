@@ -1,4 +1,4 @@
-import type { Pedido, PedidoStatus, Venda, VendaItem } from "./types";
+import type { Pedido, PedidoStatus, SetorPedido, Venda, VendaItem } from "./types";
 
 export const ROTULO_STATUS_PEDIDO: Record<PedidoStatus, string> = {
   NOVO: "Novo",
@@ -56,6 +56,11 @@ export function tirarDaComanda(itens: VendaItem[], produtoId: string, qtd: numbe
     novos[i] = { ...novos[i], qtd: novos[i].qtd - tira };
   }
   return novos.filter((i) => i.qtd > 0);
+}
+
+/** Setor do pedido; os antigos (sem setor) são da cozinha. */
+export function setorDe(p: Pick<Pedido, "setor">): SetorPedido {
+  return p.setor ?? "COZINHA";
 }
 
 /** Marca o horário da etapa junto com o status. */

@@ -122,7 +122,7 @@ function VerComanda() {
                     <li key={p.id} className={`px-4 py-3 ${p.status === "CANCELADO" ? "opacity-60" : ""}`}>
                       <div className="mb-1 flex items-center gap-2">
                         <span className="font-bold">Pedido {p.sequencia}</span>
-                        <ChipPedido status={p.status} />
+                        <ChipPedido status={p.status} setor={p.setor} />
                         <span className="ml-auto text-xs text-texto-suave">
                           {horaBR(p.criadoEm)}
                           {p.garcom && ` · ${nomePessoa(p.garcom)}`}

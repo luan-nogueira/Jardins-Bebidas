@@ -23,7 +23,7 @@ import { updateProfile } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { PERMISSOES_GARCOM, PERMISSOES_PADRAO_FUNCIONARIO, acessoExpirado } from "@/lib/types";
 import { dataHoraBR, horaBR } from "@/lib/format";
-import type { PapelUsuario, Permissoes, Usuario } from "@/lib/types";
+import type { PapelUsuario, Permissoes, SetorPedido, Usuario } from "@/lib/types";
 
 const ROTULO_PERMISSAO: Record<keyof Permissoes, string> = {
   vendas: "Vender (balcão)",
@@ -49,6 +49,7 @@ type Formulario = {
   permissoes: Permissoes;
   freelancer: boolean;
   horas: number;
+  setorPedidos: SetorPedido;
 };
 
 const OPCOES_HORAS = [4, 6, 8, 12];
@@ -71,6 +72,7 @@ function formVazio(): Formulario {
     permissoes: { ...PERMISSOES_PADRAO_FUNCIONARIO },
     freelancer: false,
     horas: 4,
+    setorPedidos: "COZINHA",
   };
 }
 
@@ -115,6 +117,7 @@ function EquipePageInterno() {
       permissoes: { ...u.permissoes },
       freelancer: !!u.freelancer,
       horas: u.horasAcesso ?? 4,
+      setorPedidos: u.setorPedidos ?? "COZINHA",
     });
     setErro("");
     setAberto(true);
@@ -158,6 +161,7 @@ function EquipePageInterno() {
           nome,
           papel: form.papel,
           permissoes: form.permissoes,
+          setorPedidos: form.permissoes.cozinha && form.setorPedidos === "CHURRASQUEIRA" ? "CHURRASQUEIRA" : undefined,
           ...(mudouTempo ? tempo : {}),
         });
       } else {
@@ -174,6 +178,7 @@ function EquipePageInterno() {
           nome,
           papel: form.papel,
           permissoes: form.permissoes,
+          ...(form.permissoes.cozinha && form.setorPedidos === "CHURRASQUEIRA" && { setorPedidos: "CHURRASQUEIRA" as const }),
           ativo: true,
           criadoEm: agora,
           ...tempo,
@@ -534,6 +539,26 @@ function EquipePageInterno() {
                 </button>
               ))}
             </div>
+            {form.permissoes.cozinha && (
+              <div className="mt-2 pl-10">
+                <p className="mb-1.5 text-xs font-bold text-texto-suave">Na tela da cozinha, recebe os pedidos da</p>
+                <div className="grid max-w-xs grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1">
+                  {(["COZINHA", "CHURRASQUEIRA"] as const).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      aria-pressed={form.setorPedidos === s}
+                      onClick={() => setForm((f) => ({ ...f, setorPedidos: s }))}
+                      className={`rounded-lg py-1.5 text-sm font-bold transition ${
+                        form.setorPedidos === s ? "bg-superficie shadow-sm" : "text-texto-suave"
+                      }`}
+                    >
+                      {s === "COZINHA" ? "Cozinha" : "Churrasqueira"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Modal>

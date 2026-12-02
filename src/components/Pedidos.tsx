@@ -11,10 +11,17 @@ import {
   comStatus,
   tirarDaComanda,
 } from "@/lib/pedidos";
-import type { Pedido, PedidoItem, PedidoStatus } from "@/lib/types";
+import type { Pedido, PedidoItem, PedidoStatus, SetorPedido } from "@/lib/types";
 
-export function ChipPedido({ status }: { status: PedidoStatus }) {
-  return <span className={`chip ${CLASSE_STATUS_PEDIDO[status]}`}>{ROTULO_STATUS_PEDIDO[status]}</span>;
+export function ChipPedido({ status, setor }: { status: PedidoStatus; setor?: SetorPedido }) {
+  return (
+    <>
+      <span className={`chip ${CLASSE_STATUS_PEDIDO[status]}`}>{ROTULO_STATUS_PEDIDO[status]}</span>
+      {setor === "CHURRASQUEIRA" && (
+        <span className="chip bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300">Churrasqueira</span>
+      )}
+    </>
+  );
 }
 
 /** Hora "agora" que anda sozinha — pros cronômetros de espera. */

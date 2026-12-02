@@ -160,6 +160,10 @@ export interface Venda {
    o pedido é só o que a cozinha/bar precisa preparar e o andamento disso.
    --------------------------------------------------------------------------- */
 
+/** Pra onde o pedido vai: cozinha (padrão) ou churrasqueira. */
+export type SetorPedido = "COZINHA" | "CHURRASQUEIRA";
+export const ROTULO_SETOR: Record<SetorPedido, string> = { COZINHA: "Cozinha", CHURRASQUEIRA: "Churrasqueira" };
+
 export type PedidoStatus = "NOVO" | "PREPARANDO" | "PRONTO" | "ENTREGUE" | "CANCELADO";
 
 export interface PedidoItem {
@@ -189,6 +193,8 @@ export interface Pedido {
   garcom?: string;
   itens: PedidoItem[];
   obs?: string;
+  /** Sem setor = cozinha (pedidos antigos). */
+  setor?: SetorPedido;
   status: PedidoStatus;
   criadoEm: string;
   atualizadoEm: string;
@@ -303,6 +309,8 @@ export interface Usuario {
   acessoAte?: number;
   /** Freelancer: quantas horas cada liberação dá. */
   horasAcesso?: number;
+  /** Tela da cozinha: de qual setor ele recebe os pedidos (padrão: cozinha). */
+  setorPedidos?: SetorPedido;
 }
 
 /** Freelancer com o tempo de acesso vencido. */

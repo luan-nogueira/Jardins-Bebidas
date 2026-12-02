@@ -53,7 +53,7 @@ function CupomUnico({ cupom }: { cupom: Cupom }) {
           ...(cancelamento && { background: "#000", color: "#fff", padding: "1mm 0" }),
         }}
       >
-        {cancelamento ? "*** CANCELAMENTO ***" : "PEDIDO DA COZINHA"}
+        {cancelamento ? "*** CANCELAMENTO ***" : p.setor === "CHURRASQUEIRA" ? "PEDIDO DA CHURRASQUEIRA" : "PEDIDO DA COZINHA"}
       </p>
       <p style={{ fontSize: "8pt", overflow: "hidden", whiteSpace: "nowrap" }}>{LINHA}</p>
       <p style={{ textAlign: "center", fontSize: "26pt", fontWeight: 900, lineHeight: 1.1 }}>
