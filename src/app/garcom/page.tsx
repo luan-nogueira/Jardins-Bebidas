@@ -74,6 +74,7 @@ function lerTotalMesas() {
 
 function ListaMesas() {
   const router = useRouter();
+  const mesaUrl = useSearchParams().get("mesa");
   const { vendas, pedidos, salvarVenda, proximoNumeroVenda } = useDados();
   const { usuario } = useAuth();
   const quem = useQuemSou();
@@ -88,11 +89,25 @@ function ListaMesas() {
 
   useEffect(() => setTotalMesas(lerTotalMesas()), []);
 
+  // Vindo de "Outra comanda nesta mesa": já abre a janela com a mesa preenchida.
+  useEffect(() => {
+    if (!mesaUrl) return;
+    setMesa(mesaUrl);
+    setNome("");
+    setAbrindo(true);
+    router.replace("/garcom");
+  }, [mesaUrl, router]);
+
   const abertas = useMemo(
     () => vendas.filter((v) => v.tipo === "COMANDA" && v.status === "ABERTA").sort(compararMesa),
     [vendas],
   );
-  const porMesa = useMemo(() => new Map(abertas.filter((v) => v.mesa).map((v) => [v.mesa!, v])), [abertas]);
+  // Uma mesa pode ter várias comandas (ex.: "Mesa 6 · Fulano" e "Mesa 6 · Ciclano").
+  const porMesa = useMemo(() => {
+    const m = new Map<string, Venda[]>();
+    for (const v of abertas) if (v.mesa) m.set(v.mesa, [...(m.get(v.mesa) ?? []), v]);
+    return m;
+  }, [abertas]);
   // 1..N, mais qualquer mesa aberta fora disso (ex.: "50", "Varanda").
   const numeros = useMemo(() => {
     const base = Array.from({ length: totalMesas }, (_, i) => String(i + 1));
@@ -100,13 +115,14 @@ function ListaMesas() {
     return [...base, ...extras];
   }, [totalMesas, porMesa]);
   const semMesa = abertas.filter((v) => !v.mesa);
-  const jaAberta = mesa.trim() ? porMesa.get(mesa.trim()) : undefined;
+  const jaAbertas = mesa.trim() ? (porMesa.get(mesa.trim()) ?? []) : [];
+  const faltaNome = jaAbertas.length > 0 && !nome.trim();
   const prontosTotal = pedidos.filter((p) => p.status === "PRONTO").length;
 
   function tocar(numero: string) {
-    const v = porMesa.get(numero);
-    if (v) {
-      router.push(`/garcom?id=${v.id}`);
+    const lista = porMesa.get(numero) ?? [];
+    if (lista.length === 1) {
+      router.push(`/garcom?id=${lista[0].id}`);
       return;
     }
     setMesa(numero);
@@ -115,11 +131,7 @@ function ListaMesas() {
   }
 
   async function abrir() {
-    if (!mesa.trim()) return;
-    if (jaAberta) {
-      router.push(`/garcom?id=${jaAberta.id}`);
-      return;
-    }
+    if (!mesa.trim() || faltaNome) return;
     setSalvando(true);
     try {
       const comanda = novaVenda(
@@ -210,8 +222,12 @@ function ListaMesas() {
 
       <ul className="mx-4 grid grid-cols-4 gap-2 sm:grid-cols-6 md:mx-6 lg:grid-cols-8 xl:grid-cols-10">
         {numeros.map((n) => {
-          const v = porMesa.get(n);
-          const dela = v ? pedidos.filter((p) => p.vendaId === v.id) : [];
+          const lista = porMesa.get(n) ?? [];
+          const v = lista[0];
+          const varias = lista.length > 1;
+          const ids = new Set(lista.map((x) => x.id));
+          const dela = pedidos.filter((p) => ids.has(p.vendaId));
+          const totalMesa = lista.reduce((t, x) => t + totalVenda(x), 0);
           const prontos = dela.filter((p) => p.status === "PRONTO").length;
           const naCozinha = dela.some((p) => p.status === "NOVO" || p.status === "PREPARANDO");
           const cor = !v
@@ -224,10 +240,23 @@ function ListaMesas() {
               <button
                 onClick={() => tocar(n)}
                 className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-xl px-1 shadow-sm transition active:scale-95 ${cor}`}
-                aria-label={v ? `Mesa ${n}, ocupada${v.clienteNome ? ` por ${v.clienteNome}` : ""}` : `Mesa ${n}, livre`}
+                aria-label={
+                  varias
+                    ? `Mesa ${n}, ${lista.length} comandas`
+                    : v
+                      ? `Mesa ${n}, ocupada${v.clienteNome ? ` por ${v.clienteNome}` : ""}`
+                      : `Mesa ${n}, livre`
+                }
               >
                 <span className={`leading-none font-black tabular-nums ${n.length > 3 ? "text-sm" : "text-2xl"}`}>{n}</span>
-                {v && (
+                {varias ? (
+                  <>
+                    <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
+                      {lista.length} comandas
+                    </span>
+                    <span className="text-[10px] leading-tight font-semibold tabular-nums opacity-80">{brl(totalMesa)}</span>
+                  </>
+                ) : v && (
                   <>
                     <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
                       {v.clienteNome ?? brl(totalVenda(v))}
@@ -274,14 +303,14 @@ function ListaMesas() {
       <Modal
         aberto={abrindo}
         aoFechar={() => setAbrindo(false)}
-        titulo={mesa.trim() && !jaAberta ? `Abrir mesa ${mesa.trim()}` : "Abrir mesa"}
+        titulo={jaAbertas.length > 0 ? `Mesa ${mesa.trim()}` : mesa.trim() ? `Abrir mesa ${mesa.trim()}` : "Abrir mesa"}
         rodape={
           <>
             <button className="btn-secundario" onClick={() => setAbrindo(false)}>
               Cancelar
             </button>
-            <button className="btn-primario" disabled={!mesa.trim() || salvando} onClick={abrir}>
-              {jaAberta ? "Ir pra mesa" : "Abrir mesa"}
+            <button className="btn-primario" disabled={!mesa.trim() || faltaNome || salvando} onClick={abrir}>
+              {jaAbertas.length > 0 ? "Abrir outra comanda" : "Abrir mesa"}
             </button>
           </>
         }
@@ -295,12 +324,28 @@ function ListaMesas() {
           onChange={(e) => setMesa(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && abrir()}
         />
-        {jaAberta && (
-          <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
-            A mesa {jaAberta.mesa} já está aberta ({numeroVenda(jaAberta.numero)}). Toque em “Ir pra mesa”.
-          </p>
+        {jaAbertas.length > 0 && (
+          <div className="mt-3">
+            <p className="mb-1.5 text-xs font-bold text-texto-suave">Já aberta nesta mesa — toque pra entrar:</p>
+            <ul className="space-y-1.5">
+              {jaAbertas.map((v) => (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/garcom?id=${v.id}`)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-borda px-3 py-2.5 text-left text-sm hover:bg-superficie-2"
+                  >
+                    <span className="truncate font-semibold">{v.clienteNome ?? numeroVenda(v.numero)}</span>
+                    <span className="font-bold tabular-nums">{brl(totalVenda(v))}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
-        <label className="mt-4 mb-1.5 block text-xs font-bold text-texto-suave">Nome do cliente (opcional)</label>
+        <label className="mt-4 mb-1.5 block text-xs font-bold text-texto-suave">
+          {jaAbertas.length > 0 ? "Ou abra outra comanda nesta mesa — nome da pessoa" : "Nome do cliente (opcional)"}
+        </label>
         <input
           className="campo"
           placeholder="Ex.: Fábio"
@@ -637,6 +682,12 @@ function MesaAberta({ id }: { id: string }) {
                 <Receipt className="h-4 w-4" />
                 Ver conta
               </button>
+              {c.mesa && (
+                <Link href={`/garcom?mesa=${encodeURIComponent(c.mesa)}`} className="btn-secundario w-full">
+                  <Plus className="h-4 w-4" />
+                  Outra comanda nesta mesa
+                </Link>
+              )}
               <BotaoPagarSeparado
                 venda={c}
                 aoPagar={(v) => {
