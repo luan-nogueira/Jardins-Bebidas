@@ -29,6 +29,7 @@ const FORM_VAZIO: Formulario = {
   telefone: "",
   email: "",
   endereco: "",
+  referencia: "",
   cidade: "",
   obs: "",
   ativo: true,
@@ -95,6 +96,7 @@ function ClientesPageInterno() {
       telefone: c.telefone ?? "",
       email: c.email ?? "",
       endereco: c.endereco ?? "",
+      referencia: c.referencia ?? "",
       cidade: c.cidade ?? "",
       obs: c.obs ?? "",
       ativo: c.ativo,
@@ -135,6 +137,7 @@ function ClientesPageInterno() {
       const id = editando?.id ?? novoId();
       await salvarCliente({
         ...form,
+        referencia: form.referencia?.trim() || undefined,
         nome,
         id,
         criadoEm: editando?.criadoEm ?? new Date().toISOString(),
@@ -160,6 +163,7 @@ function ClientesPageInterno() {
         telefone: destino.telefone || form.telefone || undefined,
         email: destino.email || form.email || undefined,
         endereco: destino.endereco || form.endereco || undefined,
+        referencia: destino.referencia || form.referencia || undefined,
         cidade: destino.cidade || form.cidade || undefined,
         obs: [destino.obs, form.obs].filter(Boolean).join(" · ") || undefined,
       });
@@ -425,6 +429,19 @@ function ClientesPageInterno() {
               className="campo"
               value={form.endereco}
               onChange={(e) => setForm({ ...form, endereco: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="rotulo" htmlFor="c-ref">
+              Ponto de referência
+            </label>
+            <input
+              id="c-ref"
+              className="campo"
+              placeholder="Ex.: perto da padaria, portão azul"
+              value={form.referencia ?? ""}
+              onChange={(e) => setForm({ ...form, referencia: e.target.value })}
             />
           </div>
 

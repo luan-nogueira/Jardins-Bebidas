@@ -64,6 +64,8 @@ export interface Cliente {
   telefone?: string;
   email?: string;
   endereco?: string;
+  /** Ponto de referência do endereço (entrega). */
+  referencia?: string;
   cidade?: string;
   obs?: string;
   ativo: boolean;

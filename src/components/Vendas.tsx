@@ -606,7 +606,7 @@ export function SeletorCliente({
   obrigatorio?: boolean;
 }) {
   const { clientes, salvarCliente, pendenciaDoCliente } = useDados();
-  const [novo, setNovo] = useState<{ nome: string; telefone: string } | null>(null);
+  const [novo, setNovo] = useState<{ nome: string; telefone: string; endereco: string; referencia: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const atual = clientes.find((c) => c.id === clienteId);
   const deve = atual ? pendenciaDoCliente(atual.id) : 0;
@@ -623,6 +623,8 @@ export function SeletorCliente({
           id: novoId(),
           nome: novo.nome.trim(),
           telefone: novo.telefone.replace(/\D/g, "") || undefined,
+          endereco: novo.endereco.trim() || undefined,
+          referencia: novo.referencia.trim() || undefined,
           tipo: "PF",
           ativo: true,
           criadoEm: new Date().toISOString(),
@@ -659,7 +661,7 @@ export function SeletorCliente({
           <button
             type="button"
             className="btn-secundario shrink-0 px-3"
-            onClick={() => setNovo({ nome: "", telefone: "" })}
+            onClick={() => setNovo({ nome: "", telefone: "", endereco: "", referencia: "" })}
             aria-label="Cadastrar cliente novo"
           >
             <UserPlus className="h-4 w-4" />
@@ -681,6 +683,18 @@ export function SeletorCliente({
             value={novo.telefone}
             onChange={(e) => setNovo({ ...novo, telefone: e.target.value })}
           />
+          <input
+            className="campo"
+            placeholder="Endereço (opcional)"
+            value={novo.endereco}
+            onChange={(e) => setNovo({ ...novo, endereco: e.target.value })}
+          />
+          <input
+            className="campo"
+            placeholder="Ponto de referência (opcional)"
+            value={novo.referencia}
+            onChange={(e) => setNovo({ ...novo, referencia: e.target.value })}
+          />
           <div className="flex justify-end gap-2">
             <button type="button" className="btn-fantasma" onClick={() => setNovo(null)}>
               Cancelar
@@ -695,6 +709,11 @@ export function SeletorCliente({
             </button>
           </div>
         </div>
+      )}
+      {novo === null && atual && (atual.endereco || atual.referencia) && (
+        <p className="mt-1 text-xs text-texto-suave">
+          {[atual.endereco, atual.referencia && `Ref.: ${atual.referencia}`].filter(Boolean).join(" · ")}
+        </p>
       )}
       {deve > 0.005 && (
         <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">
