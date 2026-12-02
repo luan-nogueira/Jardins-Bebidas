@@ -370,7 +370,8 @@ function MesaAberta({ id }: { id: string }) {
   const [revisando, setRevisando] = useState(false);
   const [carrinho, setCarrinho] = useState<Linha[]>([]);
   const [obsGeral, setObsGeral] = useState("");
-  const [setor, setSetor] = useState<SetorPedido>("COZINHA");
+  // "CONTA" = só lança na comanda, sem mandar pedido pra cozinha/churrasqueira.
+  const [setor, setSetor] = useState<SetorPedido | "CONTA">("COZINHA");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [cancelandoPedido, setCancelandoPedido] = useState<AlvoCancelamento | null>(null);
@@ -447,14 +448,18 @@ function MesaAberta({ id }: { id: string }) {
       let itens = (vendaPorId(c.id) ?? c).itens;
       for (const l of carrinho)
         itens = l.maco ? adicionarMaco(itens, l.produto, l.qtd) : adicionarItem(itens, l.produto, l.qtd, !!c.retirada);
-      await salvarPedido(pedido);
+      if (setor !== "CONTA") await salvarPedido(pedido);
       await salvarVenda({ ...(vendaPorId(c.id) ?? c), itens, atualizadoEm: agoraIso });
       setCarrinho([]);
       setObsGeral("");
       setSetor("COZINHA");
       setRevisando(false);
       setMontando(false);
-      setAviso(`Pedido ${pedido.sequencia} enviado pra ${setor === "CHURRASQUEIRA" ? "churrasqueira" : "cozinha"}`);
+      setAviso(
+        setor === "CONTA"
+          ? "Itens lançados na conta"
+          : `Pedido ${pedido.sequencia} enviado pra ${setor === "CHURRASQUEIRA" ? "churrasqueira" : "cozinha"}`,
+      );
       setTimeout(() => setAviso(""), 3000);
     } finally {
       setEnviando(false);
@@ -676,14 +681,14 @@ function MesaAberta({ id }: { id: string }) {
             </button>
             <button className="btn-primario" disabled={enviando || carrinho.length === 0} onClick={enviar}>
               <Send className="h-4 w-4" />
-              {setor === "CHURRASQUEIRA" ? "Enviar pra churrasqueira" : "Enviar pra cozinha"}
+              {setor === "CONTA" ? "Salvar na conta" : setor === "CHURRASQUEIRA" ? "Enviar pra churrasqueira" : "Enviar pra cozinha"}
             </button>
           </>
         }
       >
         <p className="mb-1.5 text-xs font-bold text-texto-suave">Enviar para</p>
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Enviar para">
-          {(["COZINHA", "CHURRASQUEIRA"] as const).map((s) => (
+        <div className="mb-1 grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Enviar para">
+          {(["COZINHA", "CHURRASQUEIRA", "CONTA"] as const).map((s) => (
             <button
               key={s}
               type="button"
@@ -691,10 +696,15 @@ function MesaAberta({ id }: { id: string }) {
               onClick={() => setSetor(s)}
               className={`rounded-lg py-2 text-sm font-bold transition ${setor === s ? "bg-superficie shadow-sm" : "text-texto-suave"}`}
             >
-              {ROTULO_SETOR[s]}
+              {s === "CONTA" ? "Só na conta" : ROTULO_SETOR[s]}
             </button>
           ))}
         </div>
+        <p className="mb-4 text-xs text-texto-suave">
+          {setor === "CONTA"
+            ? "Os itens entram na conta da mesa, sem pedido pra cozinha (ex.: bebida pega no balcão)."
+            : "\u00a0"}
+        </p>
         <ul className="space-y-3">
           {carrinho.map((l) => (
             <li key={l.chave} className="rounded-xl border border-borda p-3">
