@@ -15,7 +15,7 @@ import { useDados, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { useNomePessoa, useQuemSou } from "@/components/Pedidos";
 import { brl, dataHoraBR, horaBR, paraNumero, hojeISO } from "@/lib/format";
-import { ROTULO_FORMA, numeroVenda, totalVenda } from "@/lib/vendas";
+import { ROTULO_FORMA, diaLocal, numeroVenda, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import { DetalheVenda } from "@/components/DetalheVenda";
 import { FORMAS, calcularCaixa, numeroCaixa, useCaixas } from "@/lib/caixa";
@@ -76,6 +76,17 @@ function CaixaInterno() {
 
   const detalhe = useMemo(() => (aberto ? calcularCaixa(aberto, vendas, agora) : null), [aberto, vendas, agora]);
   const fechados = caixas.filter((c) => c.status === "FECHADO");
+  // Dinheiro dos caixas fechados neste mês (pelo dia em que abriu).
+  const mesAtual = hojeISO().slice(0, 7);
+  const doMes = fechados.filter((c) => diaLocal(c.abertoEm).startsWith(mesAtual));
+  const dinheiroMes = doMes.reduce(
+    (s, c) => ({
+      vendas: s.vendas + (c.resumo?.porForma.DINHEIRO ?? 0),
+      sangrias: s.sangrias + (c.resumo?.sangrias ?? 0),
+      contado: s.contado + (c.contado ?? 0),
+    }),
+    { vendas: 0, sangrias: 0, contado: 0 },
+  );
 
   async function pdf(c: Caixa) {
     setGerando(c.id);
@@ -266,6 +277,23 @@ function CaixaInterno() {
 
         <section className="card overflow-hidden">
           <h2 className="border-b border-borda px-4 py-3 font-bold">Caixas fechados</h2>
+          {doMes.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 border-b border-borda bg-superficie-2 px-4 py-3 text-sm">
+              <div>
+                <p className="text-xs text-texto-suave">Vendas em dinheiro no mês</p>
+                <p className="font-black tabular-nums">{brl(dinheiroMes.vendas)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-texto-suave">Sangrias no mês</p>
+                <p className="font-black tabular-nums">{brl(dinheiroMes.sangrias)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-texto-suave">Contado nos fechamentos</p>
+                <p className="font-black tabular-nums">{brl(dinheiroMes.contado)}</p>
+              </div>
+              <p className="col-span-3 text-xs text-texto-suave">{doMes.length} caixa(s) fechado(s) este mês</p>
+            </div>
+          )}
           {fechados.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-texto-suave">Nenhum fechamento ainda.</p>
           ) : (
@@ -282,6 +310,15 @@ function CaixaInterno() {
                         {c.resumo?.vendas ?? 0} venda(s) · {brl(c.resumo?.totalVendido ?? 0)} · fechado por{" "}
                         {nomePessoa(c.fechadoPor)}
                       </p>
+                      {c.resumo && (
+                        <p className="text-xs text-texto-suave">
+                          Dinheiro: vendas {brl(c.resumo.porForma.DINHEIRO ?? 0)}
+                          {c.resumo.sangrias > 0 && ` · sangrias ${brl(c.resumo.sangrias)}`}
+                          {c.resumo.reforcos > 0 && ` · reforços ${brl(c.resumo.reforcos)}`} · devia ter{" "}
+                          {brl(c.resumo.dinheiroEsperado)}
+                          {c.contado !== undefined && ` · contado ${brl(c.contado)}`}
+                        </p>
+                      )}
                     </div>
                     <span
                       className={`chip ${
