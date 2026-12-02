@@ -417,7 +417,7 @@ function MesaAberta({ id }: { id: string }) {
   const [carrinho, setCarrinho] = useState<Linha[]>([]);
   const [obsGeral, setObsGeral] = useState("");
   // "CONTA" = só lança na comanda, sem mandar pedido pra cozinha/churrasqueira.
-  const [setor, setSetor] = useState<SetorPedido | "CONTA">("COZINHA");
+  const [setor, setSetor] = useState<SetorPedido | "CONTA">("CONTA");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [cancelandoPedido, setCancelandoPedido] = useState<AlvoCancelamento | null>(null);
@@ -501,7 +501,7 @@ function MesaAberta({ id }: { id: string }) {
       await salvarVenda({ ...(vendaPorId(c.id) ?? c), itens, atualizadoEm: agoraIso });
       setCarrinho([]);
       setObsGeral("");
-      setSetor("COZINHA");
+      setSetor("CONTA");
       setRevisando(false);
       setMontando(false);
       setAviso(
@@ -773,8 +773,8 @@ function MesaAberta({ id }: { id: string }) {
         }
       >
         <p className="mb-1.5 text-xs font-bold text-texto-suave">Enviar para</p>
-        <div className="mb-1 grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Enviar para">
-          {(["COZINHA", "CHURRASQUEIRA", "CONTA"] as const).map((s) => (
+        <div className="mb-1 grid grid-cols-2 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Enviar para">
+          {(["CONTA", "COZINHA"] as const).map((s) => (
             <button
               key={s}
               type="button"
