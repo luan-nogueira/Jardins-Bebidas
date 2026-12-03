@@ -38,7 +38,15 @@ function ComandasInterno() {
   const [vendo, setVendo] = useState<Venda | null>(null);
 
   const comandas = useMemo(() => vendas.filter((v) => v.tipo === "COMANDA"), [vendas]);
-  const abertas = comandas.filter((v) => v.status === "ABERTA");
+  // Abertas em ordem de mesa (2 antes de 10); sem mesa vão pro fim, por ordem de abertura.
+  const abertas = comandas
+    .filter((v) => v.status === "ABERTA")
+    .sort((a, b) => {
+      if (!a.mesa !== !b.mesa) return a.mesa ? -1 : 1;
+      return (
+        (a.mesa ?? "").localeCompare(b.mesa ?? "", "pt-BR", { numeric: true }) || a.abertaEm.localeCompare(b.abertaEm)
+      );
+    });
   // A receber inclui venda de balcão? Não — balcão sempre é pago na hora.
   const aReceber = comandas.filter(vendaEmAberto).sort((a, b) =>
     (a.vencimento ?? "9999").localeCompare(b.vencimento ?? "9999"),
