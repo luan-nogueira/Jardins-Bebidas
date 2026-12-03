@@ -4,13 +4,18 @@ import {
   deleteField,
   doc,
   increment,
+  limit,
   onSnapshot,
+  orderBy,
+  query,
+  type Query,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from "firebase/firestore";
 import { getDb } from "../firebase";
-import type { ColecaoAdapter, ComId, NomeColecao } from "./adapter";
+import type { ColecaoAdapter, ComId, Filtro, NomeColecao } from "./adapter";
 
 /**
  * O Firestore rejeita `undefined` em qualquer nível do documento.
@@ -36,8 +41,12 @@ export function criarAdaptadorFirestore<T extends ComId>(
   colecao: NomeColecao,
 ): ColecaoAdapter<T> {
   return {
-    observar(callback) {
-      const ref = collection(getDb(), colecao);
+    observar(callback, filtro?: Filtro) {
+      const col = collection(getDb(), colecao);
+      let ref: Query = col;
+      if (filtro && "igual" in filtro) ref = query(col, where(filtro.campo, "==", filtro.igual));
+      else if (filtro && "aPartirDe" in filtro) ref = query(col, where(filtro.campo, ">=", filtro.aPartirDe));
+      else if (filtro) ref = query(col, orderBy(filtro.maiorPor, "desc"), limit(1));
       return onSnapshot(
         ref,
         (snap) => {

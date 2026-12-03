@@ -61,6 +61,8 @@ interface Autenticacao {
   /** Login de garçom: só a tela /garcom. */
   ehGarcom: boolean;
   carregando: boolean;
+  /** Já sabe o perfil (papel/permissões) de quem está logado. */
+  perfilPronto: boolean;
   /** Falso no modo demonstração — sem Firebase não há o que proteger. */
   exigeLogin: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
@@ -100,6 +102,7 @@ export function mensagemDeErro(erro: unknown): string {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<User | null>(null);
   const [perfil, setPerfil] = useState<Usuario | null>(null);
+  const [perfilDe, setPerfilDe] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(firebaseConfigurado);
 
   useEffect(() => {
@@ -116,9 +119,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setPerfil(null);
       return;
     }
-    return onSnapshot(doc(getDb(), "usuarios", usuario.uid), (snap) => {
-      setPerfil(snap.exists() ? ({ id: snap.id, ...snap.data() } as Usuario) : null);
-    });
+    return onSnapshot(
+      doc(getDb(), "usuarios", usuario.uid),
+      (snap) => {
+        setPerfil(snap.exists() ? ({ id: snap.id, ...snap.data() } as Usuario) : null);
+        setPerfilDe(usuario.uid);
+      },
+      () => setPerfilDe(usuario.uid),
+    );
   }, [usuario]);
 
   const entrar = useCallback(async (email: string, senha: string) => {
@@ -175,13 +183,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ehAdmin,
       ehGarcom,
       carregando,
+      perfilPronto: !firebaseConfigurado || (!!usuario && perfilDe === usuario.uid),
       exigeLogin: firebaseConfigurado,
       entrar,
       sair,
       recuperarSenha,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [usuario, perfil, carregando, entrar, sair, recuperarSenha, desativado],
+    [usuario, perfil, perfilDe, carregando, entrar, sair, recuperarSenha, desativado],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

@@ -1,4 +1,4 @@
-import { type ColecaoAdapter, type ComId, type NomeColecao } from "./adapter";
+import { passaNoFiltro, type ColecaoAdapter, type ComId, type Filtro, type NomeColecao } from "./adapter";
 import { semearClientes, semearProdutos } from "./seed";
 
 /**
@@ -62,7 +62,17 @@ export function criarAdaptadorLocal<T extends ComId>(
   colecao: NomeColecao,
 ): ColecaoAdapter<T> {
   return {
-    observar(callback) {
+    observar(callbackBruto, filtro?: Filtro) {
+      const recorte = (itens: T[]): T[] => {
+        if (!filtro) return itens;
+        if ("maiorPor" in filtro) {
+          const k = filtro.maiorPor as keyof T;
+          const topo = [...itens].sort((a, b) => Number(b[k] ?? 0) - Number(a[k] ?? 0))[0];
+          return topo ? [topo] : [];
+        }
+        return itens.filter((i) => passaNoFiltro(i as unknown as Record<string, unknown>, filtro));
+      };
+      const callback = (itens: T[]) => callbackBruto(recorte(itens));
       if (!ouvintes.has(colecao)) ouvintes.set(colecao, new Set());
       const alvo = ouvintes.get(colecao)!;
       const cb = callback as unknown as (itens: never[]) => void;

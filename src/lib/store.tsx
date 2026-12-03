@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { colecao, modoDemonstracao, novoId } from "./db";
+import type { Filtro } from "./db/adapter";
 import { chaveLancamento, lancamentosDaMudanca, saldoVenda } from "./vendas";
 import { useAuth } from "./auth";
 import type {
@@ -74,37 +75,51 @@ const DadosContext = createContext<Dados | null>(null);
 /**
  * Escuta uma coleção protegida — só inicia a subscription quando `ativo`
  * é verdadeiro (i.e. o usuário está autenticado).
- * Enquanto inativo, devolve [] e notifica aoCarregar() imediatamente,
- * para o contador de "prontas" não travar o carregando.
+ * Avisa marcar(nome, pronto): falso ao começar a escutar, verdadeiro quando
+ * os dados chegam (ou quando fica inativa — não há o que esperar).
  */
 function useColecaoProtegida<T extends { id: string }>(
   nome: Parameters<typeof colecao>[0],
-  aoCarregar: () => void,
+  marcar: (nome: string, pronto: boolean) => void,
   ativo: boolean,
+  /** Sem filtros: a coleção inteira. Com filtros: junta os recortes (sem repetir). */
+  filtros?: Filtro[],
 ) {
   const [itens, setItens] = useState<T[]>([]);
+  const chaveFiltros = filtros ? JSON.stringify(filtros) : "";
 
   // Quando passa de inativo → ativo, reseta para não acumular dados stale.
   useEffect(() => {
     if (!ativo) {
       setItens([]);
-      // Notifica imediatamente para que "prontas" avance mesmo sem auth.
-      aoCarregar();
+      marcar(nome, true);
       return;
     }
 
-    let primeiro = true;
-    const parar = colecao<T>(nome).observar((novos) => {
-      setItens(novos);
-      if (primeiro) {
-        primeiro = false;
-        aoCarregar();
-      }
-    });
-    return parar;
+    const lista: (Filtro | undefined)[] = chaveFiltros ? JSON.parse(chaveFiltros) : [undefined];
+    const partes: (T[] | null)[] = lista.map(() => null);
+    marcar(nome, false);
+    let avisou = false;
+    const paradas = lista.map((filtro, i) =>
+      colecao<T>(nome).observar((novos) => {
+        partes[i] = novos;
+        if (partes.some((p) => p === null)) return;
+        if (lista.length === 1) setItens(novos);
+        else {
+          const porId = new Map<string, T>();
+          for (const p of partes) for (const item of p!) porId.set(item.id, item);
+          setItens([...porId.values()]);
+        }
+        if (!avisou) {
+          avisou = true;
+          marcar(nome, true);
+        }
+      }, filtro),
+    );
+    return () => paradas.forEach((parar) => parar());
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nome, ativo]);
-  // Nota: aoCarregar intencionalmente omitido das deps — é estável via useCallback.
+  }, [nome, ativo, chaveFiltros]);
+  // Nota: marcar intencionalmente omitido das deps — é estável via useCallback.
 
   return itens;
 }
@@ -237,28 +252,54 @@ const ACOES = {
 };
 
 export function DadosProvider({ children }: { children: React.ReactNode }) {
-  const [prontas, setProntas] = useState(0);
-  const marcarPronta = useCallback(() => setProntas((n) => n + 1), []);
+  // Coleções que ainda estão esperando a primeira resposta do banco.
+  const [pendentes, setPendentes] = useState<ReadonlySet<string>>(new Set());
+  const marcarPronta = useCallback((nome: string, pronto: boolean) => {
+    setPendentes((atual) => {
+      if (atual.has(nome) === !pronto) return atual;
+      const novo = new Set(atual);
+      if (pronto) novo.delete(nome);
+      else novo.add(nome);
+      return novo;
+    });
+  }, []);
 
-  const { usuario, perfil, exigeLogin, ehAdmin, carregando: authCarregando } = useAuth();
+  const { usuario, perfil, permissoes, exigeLogin, ehAdmin, ehGarcom, perfilPronto, carregando: authCarregando } = useAuth();
   // Mesmo nome que o garçom vê (useQuemSou).
   vivo.quem = perfil?.nome || usuario?.displayName || usuario?.email?.split("@")[0] || "Equipe";
   // Só escuta coleções protegidas quando está logado (ou em modo demonstração
   // sem Firebase, onde não há autenticação — exigeLogin === false).
-  const logado = !exigeLogin || !!usuario;
+  // Espera saber o perfil antes de escutar: sem isso, todo celular começava
+  // baixando o banco inteiro como se fosse admin.
+  const logado = !exigeLogin || (!!usuario && perfilPronto);
+
+  // Garçom e cozinha só precisam de produtos, comandas abertas e pedidos
+  // recentes. Baixar o histórico inteiro em cada celular, toda vez que o app
+  // abre, estourava a cota diária de leituras do banco.
+  const p = permissoes;
+  const enxuto =
+    ehGarcom ||
+    (!ehAdmin &&
+      !(p.vendas || p.relatorios || p.produtos || p.clientes || p.financeiro || p.estoque || p.fornecedores));
+  // Fixo por sessão (não muda a cada render, senão reabriria a escuta).
+  const [recente] = useState(() => new Date(Date.now() - 36 * 3600e3).toISOString());
+  const filtrosVendas: Filtro[] | undefined = enxuto
+    ? [{ campo: "status", igual: "ABERTA" }, { campo: "abertaEm", aPartirDe: recente }, { maiorPor: "numero" }]
+    : undefined;
+  const filtrosPedidos: Filtro[] | undefined = enxuto ? [{ campo: "criadoEm", aPartirDe: recente }] : undefined;
 
   // Coleções protegidas: só observam com login (até os produtos — não há
   // mais tabela pública de preços).
   const produtos = useColecaoProtegida<Produto>("produtos", marcarPronta, logado);
-  const clientes = useColecaoProtegida<Cliente>("clientes", marcarPronta, logado);
-  const fornecedores = useColecaoProtegida<Fornecedor>("fornecedores", marcarPronta, logado);
-  const vendas = useColecaoProtegida<Venda>("vendas", marcarPronta, logado);
+  const clientes = useColecaoProtegida<Cliente>("clientes", marcarPronta, logado && !enxuto);
+  const fornecedores = useColecaoProtegida<Fornecedor>("fornecedores", marcarPronta, logado && !enxuto);
+  const vendas = useColecaoProtegida<Venda>("vendas", marcarPronta, logado, filtrosVendas);
   useEffect(() => {
     vivo.vendas = new Map(vendas.map((v) => [v.id, v]));
   }, [vendas]);
-  const movimentos = useColecaoProtegida<EstoqueMovimento>("movimentos", marcarPronta, logado);
-  const contasPagar = useColecaoProtegida<ContaPagar>("contasPagar", marcarPronta, logado);
-  const pedidos = useColecaoProtegida<Pedido>("pedidos", marcarPronta, logado);
+  const movimentos = useColecaoProtegida<EstoqueMovimento>("movimentos", marcarPronta, logado && !enxuto);
+  const contasPagar = useColecaoProtegida<ContaPagar>("contasPagar", marcarPronta, logado && !enxuto);
+  const pedidos = useColecaoProtegida<Pedido>("pedidos", marcarPronta, logado, filtrosPedidos);
   // Só admin pode listar a coleção inteira de usuários (a regra do Firestore
   // só libera "list" pra admin — um funcionário só lê o próprio documento,
   // isso é feito à parte em auth.tsx).
@@ -291,9 +332,9 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
       pedidosNovos: pedidos.filter((p) => p.status === "NOVO").length,
       comandasAbertas: vendas.filter((v) => v.status === "ABERTA").length,
       usuarios: [...usuarios].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-      // Aguarda: auth resolvida + 8 coleções respondidas.
+      // Aguarda: login resolvido, perfil conhecido e as coleções respondidas.
       // Em modo demonstração authCarregando é sempre false.
-      carregando: authCarregando || prontas < 8,
+      carregando: authCarregando || (exigeLogin && !!usuario && !perfilPronto) || pendentes.size > 0,
       modoDemonstracao,
 
       ...ACOES,
@@ -309,7 +350,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
           .filter((v) => v.clienteId === clienteId && v.status === "FINALIZADA")
           .reduce((soma, v) => soma + Math.max(0, saldoVenda(v)), 0),
     };
-  }, [authCarregando, produtos, clientes, fornecedores, vendas, movimentos, contasPagar, pedidos, usuarios, prontas]);
+  }, [authCarregando, produtos, clientes, fornecedores, vendas, movimentos, contasPagar, pedidos, usuarios, pendentes, exigeLogin, usuario, perfilPronto]);
 
   return <DadosContext.Provider value={valor}>{children}</DadosContext.Provider>;
 }
