@@ -77,7 +77,7 @@ function ListaMesas() {
   const router = useRouter();
   const mesaUrl = useSearchParams().get("mesa");
   const { vendas, pedidos, salvarVenda, proximoNumeroVenda } = useDados();
-  const { usuario } = useAuth();
+  const { usuario, ehGarcom } = useAuth();
   const quem = useQuemSou();
   const agora = useAgora();
   const [totalMesas, setTotalMesas] = useState(40);
@@ -277,7 +277,8 @@ function ListaMesas() {
         })}
       </ul>
 
-      {semMesa.length > 0 && (
+      {/* Garçom não vê as comandas sem mesa (fiado, consumo da loja etc.). */}
+      {!ehGarcom && semMesa.length > 0 && (
         <div className="mx-4 mt-6 md:mx-6">
           <h2 className="mb-2 text-sm font-bold">Comandas sem mesa</h2>
           <ul className="card divide-y divide-borda overflow-hidden">
