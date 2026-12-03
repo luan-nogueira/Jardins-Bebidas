@@ -286,6 +286,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           vencimentos={vencimentos}
           setVencimentos={setVencimentos}
           valorTotal={aPagar}
+          dataBase={data}
         />
       )}
 

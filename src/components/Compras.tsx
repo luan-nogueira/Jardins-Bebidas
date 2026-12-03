@@ -196,6 +196,7 @@ export function CamposPagamento({
   setVencimentos,
   valorTotal,
   bloqueado,
+  dataBase,
   podePrazo,
 }: {
   /** A prazo cria contas a pagar — exige a permissão "financeiro". */
@@ -211,8 +212,30 @@ export function CamposPagamento({
   valorTotal: number;
   /** Mensagem quando não dá pra mudar (ex.: já tem parcela paga). */
   bloqueado?: string;
+  /** Data de onde conta o "prazo em dias" (a data da nota). Sem ela, hoje. */
+  dataBase?: string;
 }) {
   const [intervalo, setIntervalo] = useState<Intervalo>("MES");
+  const [prazoDias, setPrazoDias] = useState("");
+
+  // "7/14/21" → uma parcela vencendo 7, 14 e 21 dias depois da nota.
+  function aplicarPrazo(texto: string) {
+    setPrazoDias(texto);
+    const dias = texto
+      .split(/[^0-9]+/)
+      .filter(Boolean)
+      .map(Number)
+      .filter((n) => n >= 0 && n <= 365)
+      .slice(0, 12);
+    if (dias.length === 0) return;
+    const base = dataBase || hojeISO();
+    // Espaçamento igual (7/14/21 → 7 dias): o campo "Intervalo" acompanha.
+    const passo = dias.length > 1 ? dias[1] - dias[0] : 0;
+    const igual = passo > 0 && dias.every((d, i) => i === 0 || d - dias[i - 1] === passo);
+    const op = INTERVALOS.find((o) => o.valor === passo);
+    if (igual && op) setIntervalo(op.valor);
+    setVencimentos(dias.map((d) => somarDias(base, d)));
+  }
   const parcelas = vencimentos.length;
   const primeiro = vencimentos[0] ?? "";
   const valores = valorTotal > 0 ? dividirParcelas(valorTotal, parcelas) : [];
@@ -272,6 +295,36 @@ export function CamposPagamento({
       )}
       {pagamento === "PRAZO" && !bloqueado && (
         <div className="mt-3 space-y-3">
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold" htmlFor="prazo-dias">
+              Prazo em dias
+            </label>
+            <input
+              id="prazo-dias"
+              className="campo"
+              inputMode="numeric"
+              placeholder="Ex.: 7/14/21"
+              value={prazoDias}
+              onChange={(e) => aplicarPrazo(e.target.value)}
+            />
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {["7/14/21", "14/21/28", "21/28/35", "28", "30/60/90"].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => aplicarPrazo(p)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ring-1 transition ${
+                    prazoDias === p ? "bg-acento text-acento-texto ring-acento" : "bg-superficie-2 ring-borda"
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-texto-suave">
+              Conta a partir da data da nota. Ou escolha as parcelas e datas abaixo.
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0">
               <label className="mb-1.5 block text-sm font-semibold" htmlFor="parcelas-compra">
