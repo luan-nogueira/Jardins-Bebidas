@@ -9,6 +9,7 @@ import { Protegido } from "@/components/Protegido";
 import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/components/Vendas";
 import { BotaoAbaterValor, BotaoDesconto, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
 import { DetalheVenda } from "@/components/DetalheVenda";
+import { BotaoTransferirItens } from "@/components/TransferirItens";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -149,6 +150,7 @@ function VerComanda() {
               <ResumoConta venda={c} />
               <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
               <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
+              <BotaoTransferirItens venda={c} />
               <button className="btn-primario w-full" onClick={() => setEditando(true)}>
                 <Pencil className="h-4 w-4" />
                 Editar / cobrar comanda
@@ -208,6 +210,7 @@ function VerComanda() {
             <ResumoConta venda={c} />
             <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
               <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
+            <BotaoTransferirItens venda={c} />
             <BotaoPagarSeparado venda={c} />
             <BotaoAbaterValor venda={c} />
             <BotaoDesconto venda={c} />
