@@ -10,6 +10,7 @@ import {
 } from "react";
 import { colecao, modoDemonstracao, novoId } from "./db";
 import type { Filtro } from "./db/adapter";
+import { caixaDestePc } from "./caixaPc";
 import { chaveLancamento, lancamentosDaMudanca, saldoVenda } from "./vendas";
 import { useAuth } from "./auth";
 import type {
@@ -193,8 +194,29 @@ function juntarLancamentos(base: LancamentoComanda[], novos: LancamentoComanda[]
   return lista;
 }
 
+/**
+ * Anota o caixa deste computador nos pagamentos recebidos agora e na venda
+ * finalizada agora (com dois caixas abertos, cada um conta só o seu).
+ */
+function carimbarCaixa(v: Venda, antiga: Venda | undefined): Venda {
+  const caixaId = caixaDestePc();
+  if (!caixaId) return v;
+  const jaTinha = new Set((antiga?.pagamentos ?? []).map((p) => p.id));
+  const recente = new Date(Date.now() - 10 * 60_000).toISOString();
+  let mudou = false;
+  const pagamentos = v.pagamentos.map((p) => {
+    if (p.caixaId || jaTinha.has(p.id) || p.data < recente) return p;
+    mudou = true;
+    return { ...p, caixaId };
+  });
+  const finalizouAgora = v.status === "FINALIZADA" && antiga?.status !== "FINALIZADA" && !v.caixaId;
+  if (!mudou && !finalizouAgora) return v;
+  return { ...v, pagamentos, ...(finalizouAgora && { caixaId }) };
+}
+
 function salvarVenda(v: Venda) {
-  let final = v;
+  let final = carimbarCaixa(v, vivo.vendas.get(v.id));
+  v = final;
   if (v.tipo === "COMANDA") {
     const antiga = vivo.vendas.get(v.id);
     const base =

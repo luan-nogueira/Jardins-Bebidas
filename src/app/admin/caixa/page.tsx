@@ -19,6 +19,7 @@ import { ROTULO_FORMA, diaLocal, numeroVenda, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import { DetalheVenda } from "@/components/DetalheVenda";
 import { FORMAS, calcularCaixa, numeroCaixa, useCaixas } from "@/lib/caixa";
+import { definirCaixaDestePc } from "@/lib/caixaPc";
 import { baixarPdfCaixa } from "@/lib/relatorioCaixa";
 import { CAIXA_DA_LOJA, CATEGORIAS_GASTO } from "@/lib/gastos";
 import type { Caixa, CaixaMovimento, ContaPagar } from "@/lib/types";
@@ -54,7 +55,9 @@ const MOTIVOS_SANGRIA = [
 function CaixaInterno() {
   const { vendas, carregando: carregandoDados, salvarContaPagar, removerContaPagar } = useDados();
   const { permissoes } = useAuth();
-  const { caixas, aberto, carregando, salvar } = useCaixas();
+  const { caixas, abertos, aberto, carregando, salvar } = useCaixas();
+  // Caixas abertos em outro computador (dois caixas no balcão).
+  const deOutroPc = abertos.filter((c) => c.id !== aberto?.id);
   const quem = useQuemSou();
   const nomePessoa = useNomePessoa();
 
@@ -74,7 +77,7 @@ function CaixaInterno() {
   const [vendoId, setVendoId] = useState<string | null>(null);
   const vendo = vendoId ? vendas.find((v) => v.id === vendoId) : undefined;
 
-  const detalhe = useMemo(() => (aberto ? calcularCaixa(aberto, vendas, agora) : null), [aberto, vendas, agora]);
+  const detalhe = useMemo(() => (aberto ? calcularCaixa(aberto, vendas, agora, caixas) : null), [aberto, vendas, agora, caixas]);
   const fechados = caixas.filter((c) => c.status === "FECHADO");
   // Dinheiro dos caixas fechados neste mês (pelo dia em que abriu).
   const mesAtual = hojeISO().slice(0, 7);
@@ -91,7 +94,7 @@ function CaixaInterno() {
   async function pdf(c: Caixa) {
     setGerando(c.id);
     try {
-      await baixarPdfCaixa(c, vendas, nomePessoa);
+      await baixarPdfCaixa(c, vendas, nomePessoa, caixas);
     } finally {
       setGerando("");
     }
@@ -106,7 +109,7 @@ function CaixaInterno() {
         subtitulo={
           aberto
             ? `${numeroCaixa(aberto.numero)} aberto desde ${dataHoraBR(aberto.abertoEm)} · ${nomePessoa(aberto.abertoPor)}`
-            : "Caixa fechado"
+            : deOutroPc.length ? "Nenhum caixa aberto neste computador" : "Caixa fechado"
         }
         acao={
           aberto ? (
@@ -124,13 +127,40 @@ function CaixaInterno() {
       />
 
       <div className="space-y-4 px-4 pb-10 md:px-6">
+        {deOutroPc.length > 0 && (
+          <div className="card space-y-2 p-4">
+            <p className="text-sm font-bold">
+              {aberto ? "Também aberto em outro computador" : "Caixa aberto em outro computador"}
+            </p>
+            <ul className="divide-y divide-borda">
+              {deOutroPc.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1 text-sm">
+                    <strong>{numeroCaixa(c.numero)}</strong> · {nomePessoa(c.abertoPor)} · desde {dataHoraBR(c.abertoEm)}
+                  </span>
+                  {!aberto && (
+                    <button className="btn-secundario px-3 py-1.5 text-sm" onClick={() => definirCaixaDestePc(c.id)}>
+                      É este computador
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!aberto && (
+              <p className="text-xs text-texto-suave">
+                Se esse caixa é deste computador, toque em &quot;É este computador&quot;. Se é o segundo caixa do
+                balcão, abra um caixa novo abaixo: cada computador conta só o que recebeu.
+              </p>
+            )}
+          </div>
+        )}
         {!aberto && (
           <div className="card flex flex-col items-center gap-3 p-8 text-center">
             <span className="grid h-14 w-14 place-items-center rounded-2xl bg-acento/10 text-acento">
               <Banknote className="h-7 w-7" />
             </span>
             <div>
-              <p className="text-lg font-black">O caixa está fechado</p>
+              <p className="text-lg font-black">{deOutroPc.length ? "Nenhum caixa aberto neste computador" : "O caixa está fechado"}</p>
               <p className="text-sm text-texto-suave">
                 Abra o caixa no começo do expediente, informando o dinheiro de troco que já está na gaveta.
               </p>
@@ -349,8 +379,9 @@ function CaixaInterno() {
         aoAbrir={async (fundo) => {
           if (aberto) return;
           const numero = caixas.reduce((m, c) => Math.max(m, c.numero || 0), 0) + 1;
+          const id = novoId();
           await salvar({
-            id: novoId(),
+            id,
             numero,
             status: "ABERTO",
             abertoEm: new Date().toISOString(),
@@ -358,6 +389,7 @@ function CaixaInterno() {
             fundoTroco: fundo,
             movimentos: [],
           });
+          definirCaixaDestePc(id);
           setAbrindo(false);
         }}
       />
@@ -434,7 +466,7 @@ function CaixaInterno() {
           aoFechar={() => setFechando(false)}
           aoConfirmar={async (contado, obs) => {
             const fechadoEm = new Date().toISOString();
-            const resumo = calcularCaixa(aberto, vendas, fechadoEm).resumo;
+            const resumo = calcularCaixa(aberto, vendas, fechadoEm, caixas).resumo;
             const fechado: Caixa = {
               ...aberto,
               status: "FECHADO",
@@ -445,6 +477,7 @@ function CaixaInterno() {
               resumo,
             };
             await salvar(fechado);
+            definirCaixaDestePc(null);
             setFechando(false);
             await pdf(fechado);
           }}

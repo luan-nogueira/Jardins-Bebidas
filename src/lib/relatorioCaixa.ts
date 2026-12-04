@@ -34,6 +34,7 @@ export async function baixarPdfCaixa(
   caixa: Caixa,
   vendas: Venda[],
   nomePessoa: (x?: string | null) => string = (x) => x ?? "",
+  todosCaixas: Caixa[] = [caixa],
 ) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -42,7 +43,7 @@ export async function baixarPdfCaixa(
   const FIM = 297 - 16;
   let y = M;
 
-  const d = calcularCaixa(caixa, vendas);
+  const d = calcularCaixa(caixa, vendas, undefined, todosCaixas);
   // Fechado: os totais são os gravados na hora do fechamento.
   const r = caixa.resumo ?? d.resumo;
 

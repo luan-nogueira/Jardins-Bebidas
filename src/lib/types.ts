@@ -120,11 +120,15 @@ export interface VendaPagamento {
   /** Data/hora ISO do recebimento. */
   data: string;
   obs?: string;
+  /** Caixa (computador) que recebeu. Sem isso, vale o caixa aberto naquela hora. */
+  caixaId?: string;
 }
 
 export interface Venda {
   id: string;
   numero: number;
+  /** Caixa (computador) onde a venda foi finalizada. */
+  caixaId?: string;
   tipo: VendaTipo;
   status: VendaStatus;
   /** Obrigatório na comanda; opcional no balcão (consumidor final). */
