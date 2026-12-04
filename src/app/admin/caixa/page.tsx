@@ -337,8 +337,8 @@ function CaixaInterno() {
                         {numeroCaixa(c.numero)} · {dataHoraBR(c.abertoEm)} → {dataHoraBR(c.fechadoEm ?? "")}
                       </p>
                       <p className="text-xs text-texto-suave">
-                        {c.resumo?.vendas ?? 0} venda(s) · {brl(c.resumo?.totalVendido ?? 0)} · fechado por{" "}
-                        {nomePessoa(c.fechadoPor)}
+                        {c.resumo?.vendas ?? 0} venda(s) · {brl(c.resumo?.totalVendido ?? 0)} · aberto por{" "}
+                        {nomePessoa(c.abertoPor)} · fechado por {nomePessoa(c.fechadoPor)}
                       </p>
                       {c.resumo && (
                         <p className="text-xs text-texto-suave">
