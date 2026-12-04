@@ -9,6 +9,7 @@ import {
   Copy,
   Pencil,
   Plus,
+  Repeat,
   Scale,
   Trash2,
   TrendingDown,
@@ -18,6 +19,7 @@ import {
 import { Cabecalho, Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { DetalheVenda } from "@/components/DetalheVenda";
+import { somarMeses } from "@/components/Compras";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
 import { useDados, novoId } from "@/lib/store";
 import { brl, dataBR, hojeISO, paraCampo, paraNumero, somarDias } from "@/lib/format";
@@ -38,6 +40,7 @@ type Formulario = {
   vencimento: string;
   codigoBoleto: string;
   obs: string;
+  mensal: boolean;
 };
 
 const FORM_VAZIO: Formulario = {
@@ -47,6 +50,7 @@ const FORM_VAZIO: Formulario = {
   vencimento: hojeISO(),
   codigoBoleto: "",
   obs: "",
+  mensal: false,
 };
 
 /** "34191.79001 01043.510047 ..." → só os dígitos (o banco aceita assim). */
@@ -178,6 +182,7 @@ function FinanceiroPageInterno() {
       vencimento: c.vencimento,
       codigoBoleto: c.codigoBoleto ?? "",
       obs: c.obs ?? "",
+      mensal: !!c.mensal,
     });
     setAberto(true);
   }
@@ -218,6 +223,11 @@ function FinanceiroPageInterno() {
         vencimento: form.vencimento || hojeISO(),
         codigoBoleto: soDigitos(form.codigoBoleto) || undefined,
         obs: form.obs.trim() || undefined,
+        mensal: form.mensal || undefined,
+        diaMensal: form.mensal
+          ? (editando?.mensal && editando.diaMensal) || Number((form.vencimento || hojeISO()).slice(8, 10))
+          : undefined,
+        serieId: form.mensal ? editando?.serieId : undefined,
         pago: editando?.pago ?? false,
         pagoEm: editando?.pagoEm,
         criadoEm: editando?.criadoEm ?? new Date().toISOString(),
@@ -233,6 +243,33 @@ function FinanceiroPageInterno() {
       ...c,
       pago: !c.pago,
       pagoEm: !c.pago ? new Date().toISOString() : undefined,
+    });
+    if (!c.pago && c.mensal) await criarProximoMes(c);
+  }
+
+  /** Conta fixa paga: deixa a do mês seguinte pendente (uma só, mesmo pagando de novo). */
+  async function criarProximoMes(c: ContaPagar) {
+    const serieId = c.serieId ?? c.id;
+    const mesQueVem = somarMeses(c.vencimento.slice(0, 8) + "01", 1);
+    const [a, m] = mesQueVem.split("-").map(Number);
+    const dia = Math.min(c.diaMensal ?? Number(c.vencimento.slice(8, 10)), new Date(a, m, 0).getDate());
+    const vencimento = `${mesQueVem.slice(0, 8)}${String(dia).padStart(2, "0")}`;
+    const id = `${serieId}-${vencimento.slice(0, 7)}`;
+    if (contasPagar.some((x) => x.id === id)) return;
+    await salvarContaPagar({
+      id,
+      serieId,
+      mensal: true,
+      diaMensal: c.diaMensal,
+      descricao: c.descricao,
+      fornecedorId: c.fornecedorId,
+      fornecedorNome: c.fornecedorNome,
+      categoria: c.categoria,
+      valor: c.valor,
+      vencimento,
+      obs: c.obs,
+      pago: false,
+      criadoEm: new Date().toISOString(),
     });
   }
 
@@ -423,6 +460,11 @@ function FinanceiroPageInterno() {
                           ? `paga em ${dataBR(diaPagamento(c))}`
                           : `vence ${dataBR(c.vencimento)}`}
                         {vencida && " · vencida"}
+                        {c.mensal && (
+                          <span className="ml-1.5 inline-flex items-center gap-0.5 font-semibold text-acento">
+                            <Repeat className="h-3 w-3" /> todo mês
+                          </span>
+                        )}
                       </p>
                       {c.codigoBoleto && !c.pago && (
                         <button
@@ -613,6 +655,22 @@ function FinanceiroPageInterno() {
               </p>
             )}
           </div>
+
+          <label className="flex items-start gap-3 rounded-xl border border-borda px-4 py-3">
+            <input
+              id="cp-mensal"
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 accent-[var(--acento)]"
+              checked={form.mensal}
+              onChange={(e) => setForm({ ...form, mensal: e.target.checked })}
+            />
+            <span className="text-sm">
+              <span className="font-semibold">Repete todo mês</span>
+              <span className="block text-texto-suave">
+                Internet, Sky, aluguel… Quando marcar como paga, a do mês seguinte já aparece, no mesmo dia.
+              </span>
+            </span>
+          </label>
 
           <div>
             <label className="rotulo" htmlFor="cp-obs">Observações</label>

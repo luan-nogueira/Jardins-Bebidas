@@ -421,7 +421,7 @@ export function CamposPagamento({
  * Mesmo dia N meses depois (parcela mensal). Se o mês não tem esse dia
  * (ex.: 31), cai no último dia do mês.
  */
-function somarMeses(iso: string, meses: number): string {
+export function somarMeses(iso: string, meses: number): string {
   const [a, m, d] = iso.split("-").map(Number);
   const ultimoDia = new Date(a, m - 1 + meses + 1, 0).getDate();
   const dt = new Date(a, m - 1 + meses, Math.min(d, ultimoDia));

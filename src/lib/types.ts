@@ -358,6 +358,15 @@ export interface ContaPagar {
    * todo aparelho não baixar todas as fotos ao abrir o sistema.
    */
   temComprovante?: boolean;
+  /**
+   * Conta fixa que repete todo mês (internet, Sky, aluguel…). Ao marcar
+   * como paga, o sistema cria a do mês seguinte, no mesmo dia.
+   */
+  mensal?: boolean;
+  /** Dia do vencimento da série (pra 31 não virar 28 depois de fevereiro). */
+  diaMensal?: number;
+  /** Id da primeira conta da série: as próximas usam `${serieId}-AAAA-MM`. */
+  serieId?: string;
   criadoEm: string;
 }
 
