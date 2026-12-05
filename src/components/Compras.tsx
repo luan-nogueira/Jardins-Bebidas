@@ -15,7 +15,7 @@ import type {
   Fornecedor,
   Produto,
 } from "@/lib/types";
-import { ROTULO_AVISTA, type FormaAVista } from "@/lib/types";
+import { rotuloBotaoAVista, type FormaAVista } from "@/lib/types";
 
 /*
  * Lançamento e edição de compra — usados no Estoque (junto com ajuste e
@@ -271,8 +271,8 @@ export function CamposPagamento({
         ))}
       </div>
       {pagamento === "AVISTA" && setFormaAVista && !bloqueado && (
-        <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Forma do pagamento à vista">
-          {(["DINHEIRO", "PIX", "CARTAO"] as const).map((f) => (
+        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-superficie-2 p-1" role="group" aria-label="Forma do pagamento à vista">
+          {(["DINHEIRO", "PIX", "DEBITO", "CREDITO"] as const).map((f) => (
             <button
               key={f}
               type="button"
@@ -282,7 +282,7 @@ export function CamposPagamento({
                 formaAVista === f ? "bg-superficie shadow-sm" : "text-texto-suave"
               }`}
             >
-              {ROTULO_AVISTA[f]}
+              {rotuloBotaoAVista(f)}
             </button>
           ))}
         </div>

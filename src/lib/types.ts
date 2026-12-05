@@ -214,8 +214,18 @@ export interface Pedido {
   impressoEm?: string;
 }
 
-export type FormaAVista = "DINHEIRO" | "PIX" | "CARTAO";
-export const ROTULO_AVISTA: Record<FormaAVista, string> = { DINHEIRO: "Dinheiro", PIX: "Pix", CARTAO: "Cartão" };
+/** CARTAO: notas antigas, de antes de separar débito e crédito. */
+export type FormaAVista = "DINHEIRO" | "PIX" | "DEBITO" | "CREDITO" | "CARTAO";
+export const ROTULO_AVISTA: Record<FormaAVista, string> = {
+  DINHEIRO: "Dinheiro",
+  PIX: "Pix",
+  DEBITO: "Cartão débito",
+  CREDITO: "Cartão crédito",
+  CARTAO: "Cartão",
+};
+/** Botões curtos na tela de entrada. */
+const BOTAO_AVISTA: Partial<Record<FormaAVista, string>> = { DEBITO: "Débito", CREDITO: "Crédito" };
+export const rotuloBotaoAVista = (f: FormaAVista) => BOTAO_AVISTA[f] ?? ROTULO_AVISTA[f];
 
 export type EstoqueTipo = "ENTRADA" | "SAIDA" | "AJUSTE";
 export type EstoqueOrigem = "COMPRA" | "VENDA" | "ESTORNO" | "AJUSTE" | "PERDA";
