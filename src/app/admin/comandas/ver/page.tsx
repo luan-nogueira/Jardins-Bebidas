@@ -7,7 +7,7 @@ import { ArrowLeft, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/components/Vendas";
-import { BotaoAbaterValor, BotaoDesconto, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
+import { BotaoAbaterValor, BotaoAcrescimo, BotaoDesconto, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
 import { DetalheVenda } from "@/components/DetalheVenda";
 import { BotaoTransferirItens } from "@/components/TransferirItens";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
@@ -214,6 +214,7 @@ function VerComanda() {
             <BotaoPagarSeparado venda={c} />
             <BotaoAbaterValor venda={c} />
             <BotaoDesconto venda={c} />
+            <BotaoAcrescimo venda={c} />
             <button
               className="btn-primario w-full"
               disabled={c.itens.length === 0}
@@ -223,7 +224,7 @@ function VerComanda() {
             </button>
             <p className="text-xs text-texto-suave">
               Ao finalizar, os itens saem do estoque. Dá pra receber tudo, parte, ou
-              deixar a prazo com data de vencimento. O desconto (R$ ou %) pode ser dado antes, em "Dar desconto", ou na hora de finalizar.
+              deixar a prazo com data de vencimento. Desconto e acréscimo (R$ ou %) podem ser dados antes, nos botões acima, ou na hora de finalizar.
             </p>
             {permissoes.excluir && (
               <button

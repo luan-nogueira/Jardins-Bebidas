@@ -352,23 +352,42 @@ export function BotaoPagarSeparado({ venda, aoPagar }: { venda: Venda; aoPagar?:
  * com ele. Na hora de finalizar ainda dá pra dar mais (soma com este).
  */
 export function BotaoDesconto({ venda }: { venda: Venda }) {
+  return <BotaoAjusteConta venda={venda} tipo="desconto" />;
+}
+
+/** Acréscimo na conta aberta (ex.: comanda que o cliente paga depois). */
+export function BotaoAcrescimo({ venda }: { venda: Venda }) {
+  return <BotaoAjusteConta venda={venda} tipo="acrescimo" />;
+}
+
+function BotaoAjusteConta({ venda, tipo }: { venda: Venda; tipo: "desconto" | "acrescimo" }) {
   const { vendaPorId, salvarVenda } = useDados();
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState("");
   const [porcento, setPorcento] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  const ehDesconto = tipo === "desconto";
+  const nome = ehDesconto ? "Desconto" : "Acréscimo";
+  const atualValor = ehDesconto ? venda.desconto || 0 : venda.acrescimo ?? 0;
   const subtotal = subtotalItens(venda.itens);
-  const n = paraNumero(texto);
+  const n = Math.max(0, paraNumero(texto));
   const valor = Math.round((porcento ? (subtotal * n) / 100 : n) * 100) / 100;
   const pago = venda.pagamentos.reduce((s, p) => s + p.valor, 0);
+  const desconto = ehDesconto ? valor : venda.desconto || 0;
+  const acrescimo = ehDesconto ? venda.acrescimo ?? 0 : valor;
+  const totalNovo = Math.max(0, subtotal - desconto) + acrescimo;
   // Não deixa o total ficar abaixo do que já foi pago.
-  const valido = valor >= 0 && valor <= subtotal + (venda.acrescimo ?? 0) - pago + 0.005;
+  const valido = totalNovo >= pago - 0.005;
 
   async function salvar() {
     const atual = vendaPorId(venda.id) ?? venda;
     setSalvando(true);
     try {
-      await salvarVenda({ ...atual, desconto: valor, atualizadoEm: new Date().toISOString() });
+      await salvarVenda({
+        ...atual,
+        ...(ehDesconto ? { desconto: valor } : { acrescimo: valor || undefined }),
+        atualizadoEm: new Date().toISOString(),
+      });
       setAberto(false);
     } finally {
       setSalvando(false);
@@ -380,24 +399,24 @@ export function BotaoDesconto({ venda }: { venda: Venda }) {
       <button
         className="btn-secundario w-full"
         onClick={() => {
-          setTexto(venda.desconto ? String(venda.desconto).replace(".", ",") : "");
+          setTexto(atualValor ? String(atualValor).replace(".", ",") : "");
           setPorcento(false);
           setAberto(true);
         }}
       >
-        <Percent className="h-4 w-4" />
-        {venda.desconto > 0 ? `Desconto: ${brl(venda.desconto)}` : "Dar desconto"}
+        {ehDesconto ? <Percent className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+        {atualValor > 0 ? `${nome}: ${brl(atualValor)}` : ehDesconto ? "Dar desconto" : "Dar acréscimo"}
       </button>
 
       <Modal
         aberto={aberto}
         aoFechar={() => setAberto(false)}
-        titulo={`Desconto · ${nomeComanda(venda)}`}
+        titulo={`${nome} · ${nomeComanda(venda)}`}
         rodape={
           <>
-            {venda.desconto > 0 && (
+            {atualValor > 0 && (
               <button className="btn-secundario mr-auto" disabled={salvando} onClick={() => { setTexto("0"); setPorcento(false); }}>
-                Tirar desconto
+                Tirar {nome.toLowerCase()}
               </button>
             )}
             <button className="btn-secundario" onClick={() => setAberto(false)}>
@@ -426,6 +445,7 @@ export function BotaoDesconto({ venda }: { venda: Venda }) {
             ))}
           </div>
           <input
+            id={`ajuste-${tipo}`}
             className="campo text-lg"
             inputMode="decimal"
             autoFocus
@@ -438,13 +458,21 @@ export function BotaoDesconto({ venda }: { venda: Venda }) {
               <span className="text-texto-suave">Subtotal</span>
               <span className="tabular-nums">{brl(subtotal)}</span>
             </p>
-            <p className="flex justify-between">
-              <span className="text-texto-suave">Desconto</span>
-              <span className="tabular-nums">− {brl(valor)}</span>
-            </p>
+            {desconto > 0 && (
+              <p className="flex justify-between">
+                <span className="text-texto-suave">Desconto</span>
+                <span className="tabular-nums">− {brl(desconto)}</span>
+              </p>
+            )}
+            {acrescimo > 0 && (
+              <p className="flex justify-between">
+                <span className="text-texto-suave">Acréscimo</span>
+                <span className="tabular-nums">+ {brl(acrescimo)}</span>
+              </p>
+            )}
             <p className="flex justify-between font-bold">
               <span>Total da conta</span>
-              <span className="tabular-nums">{brl(Math.max(0, subtotal - valor))}</span>
+              <span className="tabular-nums">{brl(totalNovo)}</span>
             </p>
             {!valido && <p className="text-xs text-red-600">O desconto não pode deixar a conta abaixo do que já foi pago.</p>}
           </div>
