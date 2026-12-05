@@ -75,9 +75,20 @@ export function diaDaVenda(v: Venda): string {
   return diaLocal(v.finalizadaEm ?? v.abertaEm);
 }
 
-/** Preço de consumo no local ou, se o produto tiver, de retirada. */
-export function precoDe(produto: Produto, retirada = false): number {
+/** Promoção valendo hoje (preço promocional e dentro da data). */
+export function promoAtiva(produto: Produto, dia = diaLocal(new Date().toISOString())): boolean {
+  return (produto.precoPromo ?? 0) > 0 && (!produto.promoAte || dia <= produto.promoAte);
+}
+
+/** Preço normal, sem promoção: consumo no local ou, se o produto tiver, retirada. */
+export function precoNormal(produto: Produto, retirada = false): number {
   return retirada && produto.precoRetirada ? produto.precoRetirada : produto.precoUn;
+}
+
+/** Preço que a venda usa: o normal ou, com promoção valendo, o promocional (se for menor). */
+export function precoDe(produto: Produto, retirada = false): number {
+  const normal = precoNormal(produto, retirada);
+  return promoAtiva(produto) ? Math.min(normal, produto.precoPromo ?? normal) : normal;
 }
 
 /** Junta itens iguais (mesmo produto e preço) somando a quantidade. */

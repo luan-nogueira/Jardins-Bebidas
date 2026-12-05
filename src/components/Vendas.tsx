@@ -15,6 +15,7 @@ import {
   chaveLancamento,
   estornarEstoqueVenda,
   precoDe,
+  precoNormal,
   subtotalItens,
   precoMaco,
   textoEstoque,
@@ -134,7 +135,7 @@ export function SeletorProdutos({
     if (!p || !(v > 0) || Date.now() - perguntouEm.current < 500) return;
     setPedindoValor(null);
     setToques((t) => ({ id: p.id, n: t.id === p.id ? t.n + 1 : 1 }));
-    aoEscolher({ ...p, precoUn: v, precoRetirada: undefined }, 1);
+    aoEscolher({ ...p, precoUn: v, precoRetirada: undefined, precoPromo: undefined }, 1);
   }
   /** Na retirada, produto com preço de caixa fechada (ex.: fardo de latão a R$ 78) vende a caixa por esse preço. */
   function caixaFechada(p: Produto) {
@@ -263,6 +264,7 @@ export function SeletorProdutos({
               key={p.id}
               produto={p}
               preco={precoDe(p, retirada)}
+              precoAntes={precoNormal(p, retirada)}
               toques={toques.id === p.id ? toques.n : 0}
               aoEscolher={(qtd) => escolher(p, qtd)}
               precoCaixa={caixaFechada(p) ? precoMaco(p) : undefined}
@@ -332,6 +334,7 @@ const zerado = (p: Produto) => !p.semEstoque && p.estoqueUn <= 0;
 function CartaoProduto({
   produto: p,
   preco,
+  precoAntes,
   toques,
   aoEscolher,
   precoCaixa,
@@ -339,6 +342,8 @@ function CartaoProduto({
 }: {
   produto: Produto;
   preco: number;
+  /** Preço sem a promoção: aparece riscado quando é maior que o preço. */
+  precoAntes?: number;
   /** Muda a cada toque nesse produto — reinicia o "pulo" do ícone. */
   toques: number;
   aoEscolher: (qtd: number) => void;
@@ -365,6 +370,11 @@ function CartaoProduto({
         <span key={toques} className={`block w-fit font-black text-acento tabular-nums ${toques ? "animate-pop" : ""}`}>
           {p.precoVariavel ? "Digitar valor" : brl(preco)}
         </span>
+        {!p.precoVariavel && precoAntes !== undefined && precoAntes > preco && (
+          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            Promoção · <s className="font-normal text-texto-suave">{brl(precoAntes)}</s>
+          </span>
+        )}
       </button>
 
       <div className="flex min-h-8 items-center gap-2 px-3 pb-2">

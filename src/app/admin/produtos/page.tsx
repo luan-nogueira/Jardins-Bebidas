@@ -18,7 +18,8 @@ import { Protegido } from "@/components/Protegido";
 import { useDados, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { firebaseConfigurado } from "@/lib/firebase";
-import { brl, dataBR, normalizar, paraCampo, paraNumero } from "@/lib/format";
+import { brl, dataBR, hojeISO, normalizar, paraCampo, paraNumero } from "@/lib/format";
+import { precoDe, promoAtiva } from "@/lib/vendas";
 import { compararCategorias, estoqueNegativo, semCustoNoEstoque } from "@/lib/calc";
 import { CATEGORIAS_PADRAO } from "@/lib/db/seed";
 import { ModalSistemaAntigo } from "@/components/ImportarSistemaAntigo";
@@ -32,6 +33,8 @@ type Formulario = {
   precoUn: string;
   precoRetirada: string;
   precoPacote: string;
+  precoPromo: string;
+  promoAte: string;
   precoTabela2: string;
   precoTabela3: string;
   precoCusto: string;
@@ -53,6 +56,8 @@ const FORM_VAZIO: Formulario = {
   precoUn: "",
   precoRetirada: "",
   precoPacote: "",
+  precoPromo: "",
+  promoAte: "",
   precoTabela2: "",
   precoTabela3: "",
   precoCusto: "",
@@ -196,6 +201,8 @@ function ProdutosPageInterno() {
       precoUn: paraCampo(p.precoUn),
       precoRetirada: p.precoRetirada ? paraCampo(p.precoRetirada) : "",
       precoPacote: p.precoPacote ? paraCampo(p.precoPacote) : "",
+      precoPromo: p.precoPromo ? paraCampo(p.precoPromo) : "",
+      promoAte: p.precoPromo ? (p.promoAte ?? "") : "",
       precoTabela2: p.precoTabela2 ? paraCampo(p.precoTabela2) : "",
       precoTabela3: p.precoTabela3 ? paraCampo(p.precoTabela3) : "",
       precoCusto: paraCampo(p.precoCusto),
@@ -229,6 +236,8 @@ function ProdutosPageInterno() {
       precoUn: paraNumero(form.precoUn),
       precoRetirada: paraNumero(form.precoRetirada) > 0 ? paraNumero(form.precoRetirada) : undefined,
       precoPacote: paraNumero(form.precoPacote) > 0 ? paraNumero(form.precoPacote) : undefined,
+      precoPromo: paraNumero(form.precoPromo) > 0 ? paraNumero(form.precoPromo) : undefined,
+      promoAte: paraNumero(form.precoPromo) > 0 ? form.promoAte || undefined : undefined,
       precoTabela2: form.precoTabela2 ? paraNumero(form.precoTabela2) : undefined,
       precoTabela3: form.precoTabela3 ? paraNumero(form.precoTabela3) : undefined,
       precoCusto: paraNumero(form.precoCusto),
@@ -400,10 +409,19 @@ function ProdutosPageInterno() {
                   </div>
 
                   <p className="shrink-0 text-right font-bold tabular-nums">
-                    {brl(p.precoUn)}
-                    <span className="block text-[11px] font-normal text-texto-suave">
-                      por un
-                    </span>
+                    {promoAtiva(p) ? (
+                      <>
+                        <span className="text-emerald-700 dark:text-emerald-400">{brl(precoDe(p))}</span>
+                        <span className="block text-[11px] font-normal text-texto-suave">
+                          promoção{p.promoAte ? ` até ${dataBR(p.promoAte)}` : ""} · <s>{brl(p.precoUn)}</s>
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        {brl(p.precoUn)}
+                        <span className="block text-[11px] font-normal text-texto-suave">por un</span>
+                      </>
+                    )}
                   </p>
 
                   <div className="flex shrink-0 gap-1">
@@ -534,6 +552,56 @@ function ProdutosPageInterno() {
                   />
                 </div>
               )}
+            </div>
+            <div className="rounded-xl border border-borda p-3">
+              <p className="mb-2 text-sm font-semibold">Promoção — opcional</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <label className="rotulo" htmlFor="preco-promo">
+                    Preço promocional (R$)
+                  </label>
+                  <input
+                    id="preco-promo"
+                    className="campo"
+                    inputMode="decimal"
+                    placeholder="Ex.: 12,00"
+                    value={form.precoPromo}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        precoPromo: e.target.value,
+                        // Começou a digitar a promoção: já sugere "só hoje".
+                        promoAte: form.precoPromo || form.promoAte ? form.promoAte : hojeISO(),
+                      })
+                    }
+                  />
+                </div>
+                <div className="min-w-0">
+                  <label className="rotulo" htmlFor="promo-ate">
+                    Vale até o dia
+                  </label>
+                  <input
+                    id="promo-ate"
+                    type="date"
+                    className="campo"
+                    value={form.promoAte}
+                    onChange={(e) => setForm({ ...form, promoAte: e.target.value })}
+                  />
+                </div>
+              </div>
+              <p className="mt-1 text-xs text-texto-suave">
+                Enquanto vale, o caixa, as comandas e o garçom já lançam com esse preço. Depois do dia, volta sozinho
+                pro preço normal. Sem data, vale até apagar o preço promocional.
+                {form.precoPromo && (
+                  <button
+                    type="button"
+                    className="ml-1 font-semibold text-acento"
+                    onClick={() => setForm({ ...form, precoPromo: "", promoAte: "" })}
+                  >
+                    Tirar promoção
+                  </button>
+                )}
+              </p>
             </div>
             <div>
               <label className="rotulo" htmlFor="preco-retirada">

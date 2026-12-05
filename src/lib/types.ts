@@ -32,6 +32,10 @@ export interface Produto {
   precoTabela3?: number;
   /** Preço do maço/pacote fechado (cigarro). Sem ele, vale precoUn × unPorCaixa. */
   precoPacote?: number;
+  /** Preço promocional: enquanto vale, a venda usa ele no lugar do preço normal. */
+  precoPromo?: number;
+  /** Último dia da promoção (YYYY-MM-DD, inclusive). Sem data, vale até tirar. */
+  promoAte?: string;
   /** Preço de custo por unidade, em reais. Usado pra margem. */
   precoCusto: number;
   estoqueUn: number;
