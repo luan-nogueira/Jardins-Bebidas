@@ -10,6 +10,7 @@ import { ROTULO_FORMA, numeroVenda, pagoVenda, saldoVenda, subtotalItens, totalV
 import { nomeComanda } from "@/lib/pedidos";
 import type { Venda } from "@/lib/types";
 import { useNomePessoa } from "@/components/Pedidos";
+import { useDados } from "@/lib/store";
 
 /**
  * Cupom da venda pra impressora térmica (bobina de 80mm). NÃO é documento
@@ -51,6 +52,10 @@ function Linha({ esq, dir, forte = false, grande = false }: { esq: string; dir: 
 
 function CupomUnico({ venda: v }: { venda: Venda }) {
   const nomePessoa = useNomePessoa();
+  const { clientePorId } = useDados();
+  // Dados de entrega do cadastro do cliente (telefone, endereço, referência).
+  const cliente = v.clienteId ? clientePorId(v.clienteId) : undefined;
+  const endereco = [cliente?.endereco, cliente?.cidade].filter(Boolean).join(" - ");
   const aberta = v.status === "ABERTA";
   const subtotal = subtotalItens(v.itens);
   const total = totalVenda(v);
@@ -86,6 +91,9 @@ function CupomUnico({ venda: v }: { venda: Venda }) {
       </p>
       <p style={{ fontSize: "10pt" }}>{dataHora(v.finalizadaEm ?? new Date().toISOString())}</p>
       {(v.mesa || v.clienteNome) && <p style={{ fontSize: "10pt", fontWeight: 700 }}>{nomeComanda(v)}</p>}
+      {cliente?.telefone && <p style={{ fontSize: "10pt" }}>Tel: {cliente.telefone}</p>}
+      {endereco && <p style={{ fontSize: "10pt" }}>End.: {endereco}</p>}
+      {cliente?.referencia && <p style={{ fontSize: "10pt" }}>Ref.: {cliente.referencia}</p>}
       {v.garcom && <p style={{ fontSize: "10pt" }}>Garçom: {nomePessoa(v.garcom)}</p>}
       {sep}
       {v.itens.map((it, i) => (
