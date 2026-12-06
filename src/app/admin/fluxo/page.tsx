@@ -19,7 +19,7 @@ import { Protegido } from "@/components/Protegido";
 import { ImportarFechamento } from "@/components/ImportarFechamento";
 import { useAuth } from "@/lib/auth";
 import { BarrasHorizontais, CartaoGrafico, SemDados } from "@/components/Graficos";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { brl, dataBR, hojeISO } from "@/lib/format";
 import { FORMAS, ROTULO_FORMA, diaMovimento } from "@/lib/vendas";
 import { CAIXA_DA_LOJA, entradasDoMes, grupoSaida, nomeMes, resultadoDoMes, saidasDoMes } from "@/lib/gastos";
@@ -88,6 +88,8 @@ function Fluxo() {
   const { ehAdmin } = useAuth();
   const mesAtual = hojeISO().slice(0, 7);
   const [mes, setMes] = useState(mesAtual);
+  // Compara com o mês anterior: precisa dele carregado também.
+  useHistorico(`${somarMes(mes, -1)}-01`);
   const [gerandoPdf, setGerandoPdf] = useState<FormaPagamento | null>(null);
 
   async function pdfForma(f: FormaPagamento) {

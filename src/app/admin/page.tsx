@@ -14,7 +14,7 @@ import {
 import { Cabecalho, Metrica } from "@/components/ui";
 import { PrimeirosPassos, TarefasDoDia, saudacao } from "@/components/Inicio";
 import { BarrasHorizontais, BarrasVerticais, CartaoGrafico } from "@/components/Graficos";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, hojeISO, num, somarDias } from "@/lib/format";
 import { estoqueBaixo, estoqueNegativo, nivelEstoque } from "@/lib/calc";
@@ -41,10 +41,11 @@ function atalhos() {
 }
 
 export default function Painel() {
-  const { vendas, produtos, contasPagar, movimentos, carregando } = useDados();
+  const { vendas, produtos, contasPagar, movimentos, carregando, historicoDesde, garantirHistorico } = useDados();
   const { permissoes } = useAuth();
   const [de, setDe] = useState(hojeMovimento);
   const [ate, setAte] = useState(hojeMovimento);
+  useHistorico(de ? somarDias(de, -7) : de);
 
   const doPeriodo = useMemo(() => noPeriodo(vendas, de, ate), [vendas, de, ate]);
   const r = useMemo(() => resumir(doPeriodo), [doPeriodo]);
@@ -53,6 +54,13 @@ export default function Painel() {
   const categorias = useMemo(() => porCategoria(doPeriodo), [doPeriodo]);
   const top = useMemo(() => produtosVendidos(doPeriodo).slice(0, 10), [doPeriodo]);
   const meses = useMemo(() => ultimosMeses(vendas, 4), [vendas]);
+  // O comparativo pega 4 meses: só baixa esse histórico quando pedem.
+  const inicioComparativo = useMemo(() => {
+    const d = new Date();
+    const x = new Date(d.getFullYear(), d.getMonth() - 3, 1);
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-01`;
+  }, []);
+  const comparativoCarregado = historicoDesde.vendas === "" || historicoDesde.vendas <= inicioComparativo;
 
   const hoje = hojeISO();
   const abertas = vendas.filter((v) => v.status === "ABERTA");
@@ -300,7 +308,15 @@ export default function Painel() {
           </CartaoGrafico>
 
           <CartaoGrafico titulo="Comparativo mensal" subtitulo="Variação em relação ao mês anterior">
-            <BarrasVerticais barras={meses} />
+            {comparativoCarregado ? (
+              <BarrasVerticais barras={meses} />
+            ) : (
+              <div className="grid place-items-center py-8">
+                <button className="btn-secundario" onClick={() => garantirHistorico(inicioComparativo, "vendas")}>
+                  Ver comparativo dos últimos meses
+                </button>
+              </div>
+            )}
           </CartaoGrafico>
         </div>
       </div>

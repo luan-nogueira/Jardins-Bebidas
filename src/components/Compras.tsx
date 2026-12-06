@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { RefreshCcw } from "lucide-react";
 import { Modal } from "@/components/ui";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { novoId } from "@/lib/db";
 import { brl, caixasEUnidades, dataBR, hojeISO, normalizar } from "@/lib/format";
@@ -449,6 +449,8 @@ export function ModalNovoMovimento({
   /** Só um tipo = esconde a escolha (a aba Compras só lança compra). */
   tipos?: EstoqueOrigem[];
 }) {
+  // O aviso "o histórico soma X un" precisa de todas as saídas do produto.
+  useHistorico(aberto ? "" : undefined, "movimentos");
   const { permissoes } = useAuth();
   const {
     movimentos,

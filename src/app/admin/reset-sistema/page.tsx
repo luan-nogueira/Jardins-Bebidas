@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Cabecalho } from "@/components/ui";
 import { SomenteAdmin } from "@/components/Protegido";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 
 /**
  * Zera o movimento (vendas, entradas, contas) mantendo os cadastros —
@@ -18,6 +18,7 @@ export default function ResetSistemaPage() {
 }
 
 function ResetInterno() {
+  useHistorico("");
   const {
     vendas,
     movimentos,

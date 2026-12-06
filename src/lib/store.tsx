@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { colecao, modoDemonstracao, novoId } from "./db";
@@ -69,7 +70,21 @@ interface Dados {
   vendaPorId: (id: string) => Venda | undefined;
   /** Quanto o cliente deve em comandas finalizadas e não quitadas. */
   pendenciaDoCliente: (clienteId: string) => number;
+  /**
+   * Primeiro dia (YYYY-MM-DD) de vendas e movimentações de venda que já
+   * estão carregados; "" = histórico inteiro. Ver useHistorico.
+   */
+  historicoDesde: { vendas: string; movimentos: string };
+  garantirHistorico: (desde: string, alvo?: AlvoHistorico) => void;
 }
+
+export type AlvoHistorico = "vendas" | "movimentos" | "tudo";
+
+/** Quantos dias de histórico cada aparelho baixa ao abrir o sistema. */
+export const DIAS_HISTORICO = 40;
+
+/** "" (tudo) vem antes de qualquer data. */
+const maisAntigo = (a: string, b: string) => (a === "" || b === "" ? "" : a < b ? a : b);
 
 const DadosContext = createContext<Dados | null>(null);
 
@@ -88,10 +103,14 @@ function useColecaoProtegida<T extends { id: string }>(
 ) {
   const [itens, setItens] = useState<T[]>([]);
   const chaveFiltros = filtros ? JSON.stringify(filtros) : "";
+  // Já tem dados na tela: ao ampliar o recorte (mais histórico) não volta a
+  // "carregando" — as telas continuariam montadas e só recebem o resto.
+  const jaCarregou = useRef(false);
 
   // Quando passa de inativo → ativo, reseta para não acumular dados stale.
   useEffect(() => {
     if (!ativo) {
+      jaCarregou.current = false;
       setItens([]);
       marcar(nome, true);
       return;
@@ -99,8 +118,8 @@ function useColecaoProtegida<T extends { id: string }>(
 
     const lista: (Filtro | undefined)[] = chaveFiltros ? JSON.parse(chaveFiltros) : [undefined];
     const partes: (T[] | null)[] = lista.map(() => null);
-    marcar(nome, false);
-    let avisou = false;
+    let avisou = jaCarregou.current;
+    if (!avisou) marcar(nome, false);
     const paradas = lista.map((filtro, i) =>
       colecao<T>(nome).observar((novos) => {
         partes[i] = novos;
@@ -111,6 +130,7 @@ function useColecaoProtegida<T extends { id: string }>(
           for (const p of partes) for (const item of p!) porId.set(item.id, item);
           setItens([...porId.values()]);
         }
+        jaCarregou.current = true;
         if (!avisou) {
           avisou = true;
           marcar(nome, true);
@@ -310,16 +330,63 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
     : undefined;
   const filtrosPedidos: Filtro[] | undefined = enxuto ? [{ campo: "criadoEm", aPartirDe: recente }] : undefined;
 
+  // Quem não é enxuto (caixa, gerente, dono) baixa só os últimos dias de
+  // vendas e das saídas de estoque por venda — as duas maiores coleções. Uma
+  // tela que precisa de mais (relatório de outro mês, conferência do estoque)
+  // pede com useHistorico e o recorte só cresce até fechar o sistema.
+  const [historicoDesde, setHistoricoDesde] = useState(() => {
+    const d = new Date(Date.now() - DIAS_HISTORICO * 86_400_000);
+    const p = (n: number) => String(n).padStart(2, "0");
+    const dia = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    return { vendas: dia, movimentos: dia };
+  });
+  const garantirHistorico = useCallback((desde: string, alvo: AlvoHistorico = "tudo") => {
+    setHistoricoDesde((atual) => {
+      const vendas = alvo === "movimentos" ? atual.vendas : maisAntigo(atual.vendas, desde);
+      const movimentos = alvo === "vendas" ? atual.movimentos : maisAntigo(atual.movimentos, desde);
+      return vendas === atual.vendas && movimentos === atual.movimentos ? atual : { vendas, movimentos };
+    });
+  }, []);
+  // Um dia de folga: o dia de movimento vai até 6h do dia seguinte e as datas
+  // gravadas são UTC (3h à frente).
+  const corteVendas = historicoDesde.vendas && `${somarDia(historicoDesde.vendas, -1)}`;
+  const filtrosVendasHistorico: Filtro[] | undefined =
+    enxuto || !corteVendas
+      ? filtrosVendas
+      : [
+          { campo: "status", igual: "ABERTA" },
+          { campo: "finalizadaEm", aPartirDe: corteVendas },
+          { campo: "canceladaEm", aPartirDe: corteVendas },
+          // Fiado de qualquer data (contas a receber, o que o cliente deve).
+          { campo: "vencimento", aPartirDe: "0" },
+          { maiorPor: "numero" },
+        ];
+  const filtrosMovimentos: Filtro[] | undefined = historicoDesde.movimentos
+    ? [
+        // Compras, ajustes e perdas são poucos: vêm todos (último custo, fornecedores…).
+        { campo: "origem", igual: "COMPRA" },
+        { campo: "origem", igual: "AJUSTE" },
+        { campo: "origem", igual: "PERDA" },
+        { campo: "origem", igual: "ESTORNO" },
+        { campo: "data", aPartirDe: somarDia(historicoDesde.movimentos, -1) },
+      ]
+    : undefined;
+
   // Coleções protegidas: só observam com login (até os produtos — não há
   // mais tabela pública de preços).
   const produtos = useColecaoProtegida<Produto>("produtos", marcarPronta, logado);
   const clientes = useColecaoProtegida<Cliente>("clientes", marcarPronta, logado && !enxuto);
   const fornecedores = useColecaoProtegida<Fornecedor>("fornecedores", marcarPronta, logado && !enxuto);
-  const vendas = useColecaoProtegida<Venda>("vendas", marcarPronta, logado, filtrosVendas);
+  const vendas = useColecaoProtegida<Venda>("vendas", marcarPronta, logado, filtrosVendasHistorico);
   useEffect(() => {
     vivo.vendas = new Map(vendas.map((v) => [v.id, v]));
   }, [vendas]);
-  const movimentos = useColecaoProtegida<EstoqueMovimento>("movimentos", marcarPronta, logado && !enxuto);
+  const movimentos = useColecaoProtegida<EstoqueMovimento>(
+    "movimentos",
+    marcarPronta,
+    logado && !enxuto,
+    filtrosMovimentos,
+  );
   const contasPagar = useColecaoProtegida<ContaPagar>("contasPagar", marcarPronta, logado && !enxuto);
   const pedidos = useColecaoProtegida<Pedido>("pedidos", marcarPronta, logado, filtrosPedidos);
   // Só admin pode listar a coleção inteira de usuários (a regra do Firestore
@@ -371,10 +438,61 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
         vendas
           .filter((v) => v.clienteId === clienteId && v.status === "FINALIZADA")
           .reduce((soma, v) => soma + Math.max(0, saldoVenda(v)), 0),
+
+      historicoDesde,
+      garantirHistorico,
     };
-  }, [authCarregando, produtos, clientes, fornecedores, vendas, movimentos, contasPagar, pedidos, usuarios, pendentes, exigeLogin, usuario, perfilPronto]);
+  }, [authCarregando, produtos, clientes, fornecedores, vendas, movimentos, contasPagar, pedidos, usuarios, pendentes, exigeLogin, usuario, perfilPronto, historicoDesde, garantirHistorico]);
 
   return <DadosContext.Provider value={valor}>{children}</DadosContext.Provider>;
+}
+
+/**
+ * Saídas de estoque de uma venda, direto do banco (a venda pode ser mais
+ * antiga que o histórico carregado na tela). Usado ao cancelar.
+ */
+export function movimentosDaVenda(vendaId: string): Promise<EstoqueMovimento[]> {
+  return new Promise((resolve, reject) => {
+    let parar: (() => void) | undefined;
+    let feito = false;
+    parar = colecao<EstoqueMovimento>("movimentos").observar(
+      (lista) => {
+        if (feito) return;
+        feito = true;
+        resolve(lista);
+        // A resposta pode chegar antes de observar() devolver o "parar".
+        setTimeout(() => parar?.(), 0);
+      },
+      { campo: "referenciaId", igual: vendaId },
+    );
+    setTimeout(() => {
+      if (!feito) {
+        feito = true;
+        parar?.();
+        reject(new Error("Sem resposta do banco"));
+      }
+    }, 15_000);
+  });
+}
+
+/** YYYY-MM-DD ± dias. */
+function somarDia(dia: string, n: number): string {
+  const [a, m, d] = dia.split("-").map(Number);
+  const x = new Date(a, m - 1, d + n);
+  const p = (k: number) => String(k).padStart(2, "0");
+  return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;
+}
+
+/**
+ * A tela precisa de vendas/movimentações desde `desde` (YYYY-MM-DD; "" =
+ * tudo). Sem efeito se já estiver carregado; vazio/undefined não pede nada.
+ */
+export function useHistorico(desde: string | undefined | null, alvo: AlvoHistorico = "tudo") {
+  const { garantirHistorico } = useDados();
+  useEffect(() => {
+    if (desde === undefined || desde === null) return;
+    garantirHistorico(desde, alvo);
+  }, [desde, alvo, garantirHistorico]);
 }
 
 export function useDados(): Dados {

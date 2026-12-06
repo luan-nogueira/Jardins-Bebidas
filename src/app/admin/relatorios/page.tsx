@@ -5,7 +5,7 @@ import { Printer, Search } from "lucide-react";
 import { Cabecalho } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, dataBR, hojeISO, normalizar, num, somarDias } from "@/lib/format";
 import { hojeMovimento } from "@/lib/vendas";
@@ -55,6 +55,7 @@ function Relatorios() {
   const { permissoes } = useAuth();
   const custo = permissoes.verCusto;
   const [de, setDe] = useState(() => hojeISO().slice(0, 8) + "01");
+  useHistorico(de);
   const [ate, setAte] = useState(hojeISO);
   const [agrupar, setAgrupar] = useState<Agrupamento>("DIA");
   const [busca, setBusca] = useState("");

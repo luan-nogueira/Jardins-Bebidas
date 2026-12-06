@@ -21,7 +21,7 @@ import { Protegido } from "@/components/Protegido";
 import { DetalheVenda } from "@/components/DetalheVenda";
 import { somarMeses } from "@/components/Compras";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
-import { useDados, novoId } from "@/lib/store";
+import { useDados, useHistorico, novoId } from "@/lib/store";
 import { brl, dataBR, hojeISO, paraCampo, paraNumero, somarDias } from "@/lib/format";
 import {
   ROTULO_FORMA,
@@ -75,6 +75,7 @@ function FinanceiroPageInterno() {
 
   const hoje = hojeISO();
   const [de, setDe] = useState(() => hoje.slice(0, 8) + "01");
+  useHistorico(de);
   const [ate, setAte] = useState(hoje);
   const [filtroContas, setFiltroContas] = useState<FiltroContas>("pendentes");
   const [vendo, setVendo] = useState<Venda | null>(null);

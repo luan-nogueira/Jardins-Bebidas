@@ -21,7 +21,7 @@ import {
 import { Cabecalho, Metrica, Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
-import { useDados, novoId } from "@/lib/store";
+import { useDados, useHistorico, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, dataBR, dataHoraBR, hojeISO, paraNumero } from "@/lib/format";
 import {
@@ -127,6 +127,7 @@ function Gastos() {
   const campoValor = useRef<HTMLInputElement>(null);
 
   const [mes, setMes] = useState(() => mesDe(hojeISO()));
+  useHistorico(`${mes}-01`);
   const [editando, setEditando] = useState<ContaPagar | null>(null);
   const [vendoFoto, setVendoFoto] = useState<string | null>(null);
   const [baixando, setBaixando] = useState(false);

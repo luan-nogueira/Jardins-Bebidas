@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckSquare, Square, Trash2 } from "lucide-react";
 import { Cabecalho } from "@/components/ui";
 import { SomenteAdmin } from "@/components/Protegido";
-import { useDados } from "@/lib/store";
+import { movimentosDaVenda, useDados, useHistorico } from "@/lib/store";
 import { colecao } from "@/lib/db";
 import { brl, hojeISO, horaBR } from "@/lib/format";
 import { diaLocal, estornarEstoqueVenda, numeroVenda, totalVenda } from "@/lib/vendas";
@@ -34,6 +34,7 @@ function LimparTestes() {
   const { vendas, pedidos, removerVenda, removerPedido, removerContaPagar } = d;
   const { caixas } = useCaixas();
   const [dia, setDia] = useState(hojeISO());
+  useHistorico(dia);
   const [desmarcadas, setDesmarcadas] = useState<Set<string>>(new Set());
   const [confirmacao, setConfirmacao] = useState("");
   const [progresso, setProgresso] = useState("");
@@ -71,7 +72,7 @@ function LimparTestes() {
     for (const v of marcadas) {
       setProgresso(`Apagando ${numeroVenda(v.numero)} (${++n}/${marcadas.length})…`);
       // Venda finalizada tinha baixado o estoque: devolve antes de apagar.
-      if (v.status === "FINALIZADA") await estornarEstoqueVenda(v, d);
+      if (v.status === "FINALIZADA") await estornarEstoqueVenda(v, { ...d, movimentos: await movimentosDaVenda(v.id) });
       await removerVenda(v.id);
     }
     setProgresso("Apagando pedidos da cozinha…");

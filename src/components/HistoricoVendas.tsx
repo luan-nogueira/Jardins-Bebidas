@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CheckSquare, Printer, Search, Square } from "lucide-react";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { brl, hojeISO, horaBR } from "@/lib/format";
 import { ROTULO_FORMA, diaDaVenda, hojeMovimento, numeroVenda, totalVenda, vendaConta } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
@@ -24,6 +24,7 @@ export function HistoricoVendas({ aoVer }: { aoVer: (v: Venda) => void }) {
   const { vendas } = useDados();
   const { imprimir, area } = useImprimirVenda();
   const [dia, setDia] = useState(hojeMovimento);
+  useHistorico(dia, "vendas");
   const [busca, setBusca] = useState("");
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
 

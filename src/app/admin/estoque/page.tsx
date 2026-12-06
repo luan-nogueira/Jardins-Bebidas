@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Cabecalho, Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, dataBR, dataHoraBR, hojeISO, normalizar } from "@/lib/format";
 import { compararCategorias, estoqueBaixo, estoqueNegativo, semCustoNoEstoque } from "@/lib/calc";
@@ -57,6 +57,8 @@ export default function EstoquePage() {
 
 function EstoquePageInterno() {
   const { permissoes } = useAuth();
+  // A conferência (estoque × tudo que entrou e saiu) precisa do histórico inteiro.
+  useHistorico("", "movimentos");
   const {
     movimentos,
     produtos,

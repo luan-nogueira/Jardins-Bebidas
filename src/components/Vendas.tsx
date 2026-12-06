@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui";
-import { useDados, novoId } from "@/lib/store";
+import { movimentosDaVenda, useDados, novoId } from "@/lib/store";
 import { comStatus } from "@/lib/pedidos";
 import { brl, caixasEUnidades, hojeISO, normalizar, temPalavras, paraNumero, somarDias, telefoneBR } from "@/lib/format";
 import { compararCategorias, nivelEstoque } from "@/lib/calc";
@@ -1130,7 +1130,7 @@ export function useAcoesVenda() {
   /** Cancela: se já estava finalizada, devolve os itens ao estoque. */
   async function cancelar(venda: Venda) {
     if (venda.status === "FINALIZADA") {
-      await estornarEstoqueVenda(venda, d);
+      await estornarEstoqueVenda(venda, { ...d, movimentos: await movimentosDaVenda(venda.id) });
     }
     const agora = new Date().toISOString();
     await d.salvarVenda({ ...venda, status: "CANCELADA", canceladaEm: agora, atualizadoEm: agora });
@@ -1169,7 +1169,7 @@ export function useAcoesVenda() {
       atualizadoEm: agora,
     };
     if (venda.status === "FINALIZADA") {
-      await estornarEstoqueVenda(venda, d);
+      await estornarEstoqueVenda(venda, { ...d, movimentos: await movimentosDaVenda(venda.id) });
       await d.salvarVenda(nova);
       await baixarEstoqueVenda(nova, d);
     } else {

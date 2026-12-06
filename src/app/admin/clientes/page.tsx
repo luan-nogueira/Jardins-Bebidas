@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Cabecalho, Modal, Vazio } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
-import { useDados, novoId } from "@/lib/store";
+import { useDados, useHistorico, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, normalizar, telefoneBR } from "@/lib/format";
 import type { Cliente, Venda } from "@/lib/types";
@@ -44,6 +44,8 @@ export default function ClientesPage() {
 }
 
 function ClientesPageInterno() {
+  // Renomear/juntar cliente mexe em todas as compras dele, de qualquer data.
+  useHistorico("", "vendas");
   const {
     clientes,
     vendas,

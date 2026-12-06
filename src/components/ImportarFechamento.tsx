@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, FileSpreadsheet, Upload } from "lucide-react";
 import { Modal } from "@/components/ui";
-import { useDados } from "@/lib/store";
+import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { colecao } from "@/lib/db";
 import { brl, dataBR } from "@/lib/format";
@@ -36,6 +36,8 @@ export function ImportarFechamento() {
   const [dados, setDados] = useState<Fechamento | null>(null);
   const [nomeArquivo, setNomeArquivo] = useState("");
   const [completar, setCompletar] = useState<Set<string>>(new Set());
+  // Pra saber quais dias da planilha já foram importados.
+  useHistorico(dados ? dados.dias.reduce((m, d) => (d.dia < m ? d.dia : m), dados.dias[0].dia) : undefined, "vendas");
 
   async function escolher(arquivo: File | undefined) {
     if (!arquivo) return;
