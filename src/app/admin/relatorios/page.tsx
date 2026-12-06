@@ -8,6 +8,7 @@ import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, dataBR, hojeISO, normalizar, num, somarDias } from "@/lib/format";
+import { hojeMovimento } from "@/lib/vendas";
 import { EMPRESA } from "@/lib/empresa";
 import {
   noPeriodo,
@@ -23,7 +24,7 @@ import {
 } from "@/lib/relatorios";
 
 function atalhos() {
-  const hoje = hojeISO();
+  const hoje = hojeMovimento();
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
   const iso = (x: Date) => `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`;

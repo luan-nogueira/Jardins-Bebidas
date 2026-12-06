@@ -7,8 +7,8 @@ import { Cabecalho, Metrica, Vazio } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { useAgora, useNomePessoa } from "@/components/Pedidos";
 import { useDados } from "@/lib/store";
-import { brl, hojeISO } from "@/lib/format";
-import { diaLocal, numeroVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
+import { brl } from "@/lib/format";
+import { diaMovimento, hojeMovimento, numeroVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
 import { minutosDesde } from "@/lib/pedidos";
 import type { Venda } from "@/lib/types";
 
@@ -29,7 +29,7 @@ function Salao() {
   const { vendas, pedidos, carregando } = useDados();
   const nomePessoa = useNomePessoa();
   const agora = useAgora();
-  const hoje = hojeISO();
+  const hoje = hojeMovimento();
 
   const abertas = useMemo(
     () =>
@@ -41,10 +41,10 @@ function Salao() {
   const mesas = abertas.filter((v) => v.mesa);
   // Mesas (comandas com mesa) fechadas hoje.
   const fechadasHoje = useMemo(
-    () => vendas.filter((v) => v.mesa && v.status === "FINALIZADA" && v.finalizadaEm && diaLocal(v.finalizadaEm) === hoje),
+    () => vendas.filter((v) => v.mesa && v.status === "FINALIZADA" && v.finalizadaEm && diaMovimento(v.finalizadaEm) === hoje),
     [vendas, hoje],
   );
-  const pedidosHoje = useMemo(() => pedidos.filter((p) => diaLocal(p.criadoEm) === hoje), [pedidos, hoje]);
+  const pedidosHoje = useMemo(() => pedidos.filter((p) => diaMovimento(p.criadoEm) === hoje), [pedidos, hoje]);
 
   const valorAberto = abertas.reduce((s, v) => s + totalVenda(v), 0);
   const valorFechado = fechadasHoje.reduce((s, v) => s + totalVenda(v), 0);

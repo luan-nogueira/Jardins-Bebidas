@@ -1,5 +1,5 @@
 import { EMPRESA } from "./empresa";
-import { ROTULO_FORMA, diaLocal, numeroVenda } from "./vendas";
+import { ROTULO_FORMA, diaMovimento, numeroVenda } from "./vendas";
 import { nomeComanda } from "./pedidos";
 import { nomeMes } from "./gastos";
 import type { FormaPagamento, Venda } from "./types";
@@ -18,7 +18,7 @@ export async function baixarPdfForma(mes: string, forma: FormaPagamento, vendas:
   const linhas = vendas
     .filter((v) => v.status !== "CANCELADA")
     .flatMap((v) =>
-      v.pagamentos.filter((p) => p.forma === forma).map((p) => ({ v, p, dia: diaLocal(p.data) })),
+      v.pagamentos.filter((p) => p.forma === forma).map((p) => ({ v, p, dia: diaMovimento(p.data) })),
     )
     .filter((x) => x.dia.startsWith(mes))
     .sort((a, b) => a.p.data.localeCompare(b.p.data));

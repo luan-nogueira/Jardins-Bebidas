@@ -21,7 +21,7 @@ import { useAuth } from "@/lib/auth";
 import { BarrasHorizontais, CartaoGrafico, SemDados } from "@/components/Graficos";
 import { useDados } from "@/lib/store";
 import { brl, dataBR, hojeISO } from "@/lib/format";
-import { FORMAS, ROTULO_FORMA, diaLocal } from "@/lib/vendas";
+import { FORMAS, ROTULO_FORMA, diaMovimento } from "@/lib/vendas";
 import { CAIXA_DA_LOJA, entradasDoMes, grupoSaida, nomeMes, resultadoDoMes, saidasDoMes } from "@/lib/gastos";
 import { ResultadoMes } from "@/components/ResultadoMes";
 import { baixarPdfForma } from "@/lib/relatorioForma";
@@ -170,7 +170,7 @@ function Fluxo() {
     const mapa = new Map<string, number>();
     for (const v of vendas) {
       if (v.vendaSistema === undefined || v.status === "CANCELADA" || !v.finalizadaEm) continue;
-      const dia = diaLocal(v.finalizadaEm);
+      const dia = diaMovimento(v.finalizadaEm);
       if (dia.startsWith(mes)) mapa.set(dia, (mapa.get(dia) ?? 0) + v.vendaSistema);
     }
     return mapa;

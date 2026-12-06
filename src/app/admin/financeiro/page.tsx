@@ -26,6 +26,7 @@ import { brl, dataBR, hojeISO, paraCampo, paraNumero, somarDias } from "@/lib/fo
 import {
   ROTULO_FORMA,
   diaLocal,
+  diaMovimento,
   numeroVenda,
   saldoVenda,
   totalVenda,
@@ -83,7 +84,7 @@ function FinanceiroPageInterno() {
     () =>
       vendas
         .filter((v) => v.status !== "CANCELADA")
-        .flatMap((v) => v.pagamentos.map((p) => ({ ...p, dia: diaLocal(p.data) }))),
+        .flatMap((v) => v.pagamentos.map((p) => ({ ...p, dia: diaMovimento(p.data) }))),
     [vendas],
   );
   const recebidoPeriodo = useMemo(

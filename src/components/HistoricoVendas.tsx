@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { CheckSquare, Printer, Search, Square } from "lucide-react";
 import { useDados } from "@/lib/store";
 import { brl, hojeISO, horaBR } from "@/lib/format";
-import { ROTULO_FORMA, diaDaVenda, numeroVenda, totalVenda, vendaConta } from "@/lib/vendas";
+import { ROTULO_FORMA, diaDaVenda, hojeMovimento, numeroVenda, totalVenda, vendaConta } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import { useImprimirVenda } from "@/components/CupomVenda";
 import type { Venda } from "@/lib/types";
@@ -23,7 +23,7 @@ function formas(v: Venda) {
 export function HistoricoVendas({ aoVer }: { aoVer: (v: Venda) => void }) {
   const { vendas } = useDados();
   const { imprimir, area } = useImprimirVenda();
-  const [dia, setDia] = useState(hojeISO());
+  const [dia, setDia] = useState(hojeMovimento);
   const [busca, setBusca] = useState("");
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
 

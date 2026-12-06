@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { firebaseConfigurado, getDb } from "./firebase";
-import { FORMAS, ROTULO_FORMA, custoVenda, diaLocal, totalVenda } from "./vendas";
+import { FORMAS, ROTULO_FORMA, custoVenda, diaLocal, diaMovimento, totalVenda } from "./vendas";
 import { ROTULO_AVISTA, type ContaPagar, type EstoqueMovimento, type FormaPagamento, type Fornecedor, type Venda } from "./types";
 
 /**
@@ -131,7 +131,7 @@ export const ehItemBafo = (nome: string) => /\bbafo\b/i.test(nome);
 export function bafoVendidoNoMes(mes: string, vendas: Venda[]): number {
   let total = 0;
   for (const v of vendas) {
-    if (v.status !== "FINALIZADA" || !v.finalizadaEm || !diaLocal(v.finalizadaEm).startsWith(mes)) continue;
+    if (v.status !== "FINALIZADA" || !v.finalizadaEm || !diaMovimento(v.finalizadaEm).startsWith(mes)) continue;
     for (const i of v.itens) if (ehItemBafo(i.nome)) total += i.qtd * i.precoUn;
   }
   return Math.round(total * 100) / 100;
@@ -152,7 +152,7 @@ export function bafoVendidoNoMes(mes: string, vendas: Venda[]): number {
 export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, vendas: Venda[]) {
   const bafoVendido = bafoVendidoNoMes(mes, vendas);
   const doMes = vendas.filter(
-    (v) => v.status === "FINALIZADA" && !!v.finalizadaEm && diaLocal(v.finalizadaEm).startsWith(mes),
+    (v) => v.status === "FINALIZADA" && !!v.finalizadaEm && diaMovimento(v.finalizadaEm).startsWith(mes),
   );
   const porPlanilha = doMes.some((v) => v.vendaSistema !== undefined);
   const vendaBruta = doMes.reduce((s, v) => s + totalVenda(v), 0);
@@ -304,7 +304,7 @@ export function saidasDoMes(
 export function entradasDoMes(mes: string, vendas: Venda[]) {
   return vendas
     .filter((v) => v.status !== "CANCELADA")
-    .flatMap((v) => v.pagamentos.map((p) => ({ ...p, dia: diaLocal(p.data) })))
+    .flatMap((v) => v.pagamentos.map((p) => ({ ...p, dia: diaMovimento(p.data) })))
     .filter((p) => p.dia.startsWith(mes));
 }
 

@@ -19,7 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { brl, hojeISO, num, somarDias } from "@/lib/format";
 import { estoqueBaixo, estoqueNegativo, nivelEstoque } from "@/lib/calc";
 import { COR_NIVEL, visualCategoria } from "@/lib/categoriaVisual";
-import { saldoVenda, textoEstoque, totalVenda, vendaEmAberto, vendaVencida } from "@/lib/vendas";
+import { hojeMovimento, saldoVenda, textoEstoque, totalVenda, vendaEmAberto, vendaVencida } from "@/lib/vendas";
 import {
   noPeriodo,
   porCategoria,
@@ -31,7 +31,7 @@ import {
 } from "@/lib/relatorios";
 
 function atalhos() {
-  const hoje = hojeISO();
+  const hoje = hojeMovimento();
   return [
     { rotulo: "Hoje", de: hoje, ate: hoje },
     { rotulo: "Ontem", de: somarDias(hoje, -1), ate: somarDias(hoje, -1) },
@@ -43,8 +43,8 @@ function atalhos() {
 export default function Painel() {
   const { vendas, produtos, contasPagar, movimentos, carregando } = useDados();
   const { permissoes } = useAuth();
-  const [de, setDe] = useState(hojeISO);
-  const [ate, setAte] = useState(hojeISO);
+  const [de, setDe] = useState(hojeMovimento);
+  const [ate, setAte] = useState(hojeMovimento);
 
   const doPeriodo = useMemo(() => noPeriodo(vendas, de, ate), [vendas, de, ate]);
   const r = useMemo(() => resumir(doPeriodo), [doPeriodo]);

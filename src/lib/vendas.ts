@@ -71,8 +71,26 @@ export function diaLocal(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/**
+ * O bar vira a noite: até essa hora da madrugada, a venda conta no dia
+ * anterior (o "dia de movimento"), junto do caixa que estava aberto.
+ */
+export const CORTE_DIA_HORAS = 6;
+
+/** Dia de movimento (YYYY-MM-DD) de um timestamp: madrugada conta no dia anterior. */
+export function diaMovimento(iso: string): string {
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return iso.slice(0, 10);
+  return diaLocal(new Date(t - CORTE_DIA_HORAS * 3_600_000).toISOString());
+}
+
+/** Dia de movimento de agora (de madrugada ainda é "ontem"). */
+export function hojeMovimento(): string {
+  return diaMovimento(new Date().toISOString());
+}
+
 export function diaDaVenda(v: Venda): string {
-  return diaLocal(v.finalizadaEm ?? v.abertaEm);
+  return diaMovimento(v.finalizadaEm ?? v.abertaEm);
 }
 
 /** Promoção valendo hoje (preço promocional e dentro da data). */

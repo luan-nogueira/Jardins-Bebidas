@@ -24,7 +24,7 @@ const CHAVE_IMPRIMIR = "jardins:vender-imprimir-cupom";
 import { MiniBrinde } from "@/components/Brinde";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
-import { brl, horaBR, hojeISO } from "@/lib/format";
+import { brl, horaBR } from "@/lib/format";
 import {
   adicionarItem,
   adicionarMaco,
@@ -33,6 +33,7 @@ import {
   subtotalItens,
   totalVenda,
   vendaConta,
+  hojeMovimento,
 } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import type { Cliente, Venda, VendaItem } from "@/lib/types";
@@ -94,7 +95,7 @@ function VendasInterno() {
     return () => window.removeEventListener("keydown", aoTeclar);
   }, [total, pagando]);
 
-  const hoje = hojeISO();
+  const hoje = hojeMovimento();
   const vendasHoje = useMemo(
     () => vendas.filter((v) => (vendaConta(v) || v.status === "CANCELADA") && diaDaVenda(v) === hoje),
     [vendas, hoje],
