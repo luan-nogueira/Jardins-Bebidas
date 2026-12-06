@@ -63,6 +63,8 @@ interface Autenticacao {
   carregando: boolean;
   /** Já sabe o perfil (papel/permissões) de quem está logado. */
   perfilPronto: boolean;
+  /** O banco não respondeu o perfil (sem internet, banco fora): fica sem acesso, não vira admin. */
+  perfilFalhou: boolean;
   /** Falso no modo demonstração — sem Firebase não há o que proteger. */
   exigeLogin: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
@@ -103,6 +105,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<User | null>(null);
   const [perfil, setPerfil] = useState<Usuario | null>(null);
   const [perfilDe, setPerfilDe] = useState<string | null>(null);
+  // O perfil veio do banco (não da cópia guardada no aparelho).
+  const [perfilConfirmado, setPerfilConfirmado] = useState(false);
+  const [perfilFalhou, setPerfilFalhou] = useState(false);
   const [carregando, setCarregando] = useState(firebaseConfigurado);
 
   useEffect(() => {
@@ -115,17 +120,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Escuta o documento de permissões do usuário logado (se existir).
   useEffect(() => {
+    setPerfilConfirmado(false);
+    setPerfilFalhou(false);
     if (!firebaseConfigurado || !usuario) {
       setPerfil(null);
       return;
     }
     return onSnapshot(
       doc(getDb(), "usuarios", usuario.uid),
+      { includeMetadataChanges: true },
       (snap) => {
+        const doBanco = !snap.metadata.fromCache;
+        // Cópia do aparelho sem o documento não quer dizer "conta dona": espera o banco.
+        if (!doBanco && !snap.exists()) return;
         setPerfil(snap.exists() ? ({ id: snap.id, ...snap.data() } as Usuario) : null);
+        setPerfilConfirmado(doBanco);
+        setPerfilFalhou(false);
         setPerfilDe(usuario.uid);
       },
-      () => setPerfilDe(usuario.uid),
+      () => {
+        setPerfilFalhou(true);
+        setPerfilDe(usuario.uid);
+      },
     );
   }, [usuario]);
 
@@ -153,11 +169,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [perfil]);
 
-  const expirou = !!perfil && acessoExpirado(perfil);
+  // Freelancer vencido só sai quando o banco confirma: a cópia guardada no
+  // aparelho pode ter a liberação antiga (trocou de celular, banco fora do ar).
+  // O banco confere o tempo pelo relógio dele, então não abre brecha.
+  const expirou = !!perfil && perfilConfirmado && acessoExpirado(perfil);
   const desativado = !!perfil && (perfil.ativo === false || expirou);
-  const ehAdmin = !desativado && (!perfil || perfil.papel === "admin");
+  // Sem perfil por erro do banco: ninguém vira admin por engano.
+  const semPerfil = !perfil && perfilFalhou;
+  const ehAdmin = !desativado && !semPerfil && (!perfil || perfil.papel === "admin");
   const ehGarcom = !desativado && perfil?.papel === "garcom";
-  const permissoes = desativado
+  const permissoes = desativado || semPerfil
     ? PERMISSOES_NENHUMA
     : ehAdmin
       ? PERMISSOES_TOTAL
@@ -184,13 +205,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ehGarcom,
       carregando,
       perfilPronto: !firebaseConfigurado || (!!usuario && perfilDe === usuario.uid),
+      perfilFalhou: semPerfil,
       exigeLogin: firebaseConfigurado,
       entrar,
       sair,
       recuperarSenha,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [usuario, perfil, perfilDe, carregando, entrar, sair, recuperarSenha, desativado],
+    [usuario, perfil, perfilDe, carregando, entrar, sair, recuperarSenha, desativado, semPerfil],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const caminho = usePathname();
   const router = useRouter();
   const { modoDemonstracao, comandasAbertas, pedidosNovos } = useDados();
-  const { usuario, carregando, exigeLogin, sair, permissoes, ehAdmin, ehGarcom } = useAuth();
+  const { usuario, carregando, exigeLogin, sair, permissoes, ehAdmin, ehGarcom, perfilFalhou } = useAuth();
 
   const precisaEntrar = exigeLogin && !carregando && !usuario;
   const publica = ehPublica(caminho);
@@ -122,6 +122,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (exigeLogin && carregando) {
     return <TelaEspera texto="Carregando…" />;
+  }
+
+  if (perfilFalhou) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-6 text-center">
+        <div className="max-w-sm space-y-3">
+          <p className="font-semibold">Não deu pra carregar o seu acesso agora.</p>
+          <p className="text-sm text-texto-suave">Confira a internet e tente de novo em alguns minutos.</p>
+          <button className="btn-primario" onClick={() => window.location.reload()}>
+            Tentar de novo
+          </button>
+        </div>
+      </div>
+    );
   }
 
   // Enquanto o redirecionamento acontece, não pisca o conteúdo protegido.
