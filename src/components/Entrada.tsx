@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import {
@@ -27,6 +27,35 @@ interface LinhaEntrada {
   un: string;
   custoUn: string;
   validade: string;
+}
+
+/**
+ * Rascunho da nota no aparelho: se a página atualizar ou fechar no meio,
+ * a nota volta preenchida. Some quando a nota é salva ou descartada.
+ */
+const CHAVE_RASCUNHO = "jardins-rascunho-entrada";
+
+interface Rascunho {
+  fornecedorId: string;
+  novoFornecedor: string | null;
+  nota: string;
+  data: string;
+  linhas: LinhaEntrada[];
+  pagamento: FormaCompra;
+  formaAVista?: FormaAVista;
+  vencimentos: string[];
+  obs: string;
+  taxa: string;
+  foraEstoque: string;
+}
+
+function lerRascunho(): Rascunho | null {
+  try {
+    const r = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO) ?? "null") as Rascunho | null;
+    return r && Array.isArray(r.linhas) ? r : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -69,20 +98,49 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     somarEstoque,
   } = useDados();
 
-  const [fornecedorId, setFornecedorId] = useState("");
-  const [novoFornecedor, setNovoFornecedor] = useState<string | null>(null);
-  const [nota, setNota] = useState("");
-  const [data, setData] = useState(hojeISO);
-  const [linhas, setLinhas] = useState<LinhaEntrada[]>([]);
+  const [rascunho] = useState(lerRascunho);
+  const [recuperado, setRecuperado] = useState(!!rascunho);
+  const [fornecedorId, setFornecedorId] = useState(rascunho?.fornecedorId ?? "");
+  const [novoFornecedor, setNovoFornecedor] = useState<string | null>(rascunho?.novoFornecedor ?? null);
+  const [nota, setNota] = useState(rascunho?.nota ?? "");
+  const [data, setData] = useState(rascunho?.data ?? hojeISO());
+  const [linhas, setLinhas] = useState<LinhaEntrada[]>(rascunho?.linhas ?? []);
   const [busca, setBusca] = useState("");
-  const [pagamento, setPagamento] = useState<FormaCompra>("AVISTA");
-  const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>();
-  const [vencimentos, setVencimentos] = useState<string[]>(() => [somarDias(hojeISO(), 30)]);
-  const [obs, setObs] = useState("");
+  const [pagamento, setPagamento] = useState<FormaCompra>(rascunho?.pagamento ?? "AVISTA");
+  const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>(rascunho?.formaAVista);
+  const [vencimentos, setVencimentos] = useState<string[]>(() => rascunho?.vencimentos ?? [somarDias(hojeISO(), 30)]);
+  const [obs, setObs] = useState(rascunho?.obs ?? "");
   // Taxa do boleto: entra só na conta a pagar, não no custo dos produtos.
-  const [taxa, setTaxa] = useState("");
+  const [taxa, setTaxa] = useState(rascunho?.taxa ?? "");
   // Item da nota que não entra no estoque (ex.: copo, material): só soma no boleto.
-  const [foraEstoque, setForaEstoque] = useState("");
+  const [foraEstoque, setForaEstoque] = useState(rascunho?.foraEstoque ?? "");
+
+  // Guarda a nota a cada mudança (só se já tem algo digitado).
+  useEffect(() => {
+    const vazio = linhas.length === 0 && !nota.trim() && !fornecedorId && !novoFornecedor;
+    try {
+      if (vazio) localStorage.removeItem(CHAVE_RASCUNHO);
+      else {
+        const r: Rascunho = { fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque };
+        localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(r));
+      }
+    } catch {}
+  }, [fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque]);
+
+  function descartarRascunho() {
+    setFornecedorId("");
+    setNovoFornecedor(null);
+    setNota("");
+    setData(hojeISO());
+    setLinhas([]);
+    setPagamento("AVISTA");
+    setFormaAVista(undefined);
+    setVencimentos([somarDias(hojeISO(), 30)]);
+    setObs("");
+    setTaxa("");
+    setForaEstoque("");
+    setRecuperado(false);
+  }
   const [salvando, setSalvando] = useState(false);
 
   const sugestoes = useMemo(() => {
@@ -179,6 +237,9 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           l.custo ? { precoCusto: custoMedio(movimentos, p.id, l.qtd, l.custo) } : {},
         );
       }
+      try {
+        localStorage.removeItem(CHAVE_RASCUNHO);
+      } catch {}
       aoFechar();
     } finally {
       setSalvando(false);
@@ -187,6 +248,14 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
 
   return (
     <div className="space-y-5">
+      {recuperado && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-acento/40 bg-acento/10 px-3 py-2 text-sm">
+          <span>Nota que estava sendo lançada. Continue de onde parou.</span>
+          <button type="button" className="shrink-0 text-xs font-bold text-acento underline" onClick={descartarRascunho}>
+            Começar do zero
+          </button>
+        </div>
+      )}
       <CampoFornecedor
         fornecedores={fornecedores}
         fornecedorId={fornecedorId}
