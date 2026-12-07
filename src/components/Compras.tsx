@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RefreshCcw } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { useDados, useHistorico } from "@/lib/store";
@@ -263,6 +263,10 @@ export function CamposPagamento({
   const valores = valorTotal > 0 ? valoresDasParcelas(valorTotal, parcelas, valoresManuais) : [];
   const somaParcelas = Math.round(valores.reduce((s, v) => s + v, 0) * 100) / 100;
   const digitouAlgum = !!valoresManuais?.some((v) => v.trim());
+  // Mudou a quantidade de parcelas: os valores digitados não servem mais.
+  useEffect(() => {
+    if (setValoresManuais && valoresManuais?.length && valoresManuais.length !== parcelas) setValoresManuais([]);
+  }, [parcelas, valoresManuais, setValoresManuais]);
   function mudarValorParcela(i: number, v: string) {
     if (!setValoresManuais) return;
     const novos = Array.from({ length: parcelas }, (_, j) => valoresManuais?.[j] ?? "");
@@ -523,6 +527,7 @@ export function ModalNovoMovimento({
   const [pagamento, setPagamento] = useState<FormaCompra>("AVISTA");
   const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>();
   const [vencimentos, setVencimentos] = useState<string[]>(() => [somarDias(hojeISO(), 30)]);
+  const [valoresParcelas, setValoresParcelas] = useState<string[]>([]);
   const [quantidadeUn, setQuantidadeUn] = useState("");
   // Contagem do galpão em caixas (as unidades soltas vão em quantidadeUn).
   const [contagemCx, setContagemCx] = useState("");
@@ -574,6 +579,7 @@ export function ModalNovoMovimento({
     setPagamento("AVISTA");
     setFormaAVista(undefined);
     setVencimentos([somarDias(hojeISO(), 30)]);
+    setValoresParcelas([]);
     setQuantidadeUn("");
     setContagemCx("");
     setCustoTotal("");
@@ -663,6 +669,7 @@ export function ModalNovoMovimento({
           descricao: `Compra: ${qtd} un de ${produto.nome}`,
           fornecedor,
           obs: obsFinal,
+          valoresManuais: vencimentos.length > 1 ? valoresParcelas : undefined,
         });
       }
 
@@ -1014,6 +1021,8 @@ export function ModalNovoMovimento({
             vencimentos={vencimentos}
             setVencimentos={setVencimentos}
             valorTotal={Number(custoTotal) || 0}
+            valoresManuais={valoresParcelas}
+            setValoresManuais={setValoresParcelas}
           />
         )}
 
@@ -1136,6 +1145,10 @@ export function ModalEditarCompra({
   const [pagamento, setPagamento] = useState<FormaCompra>(inicial.pagamento);
   const [formaAVista, setFormaAVista] = useState<FormaAVista | undefined>(movimento.formaAVista);
   const [vencimentos, setVencimentos] = useState<string[]>(inicial.vencimentos);
+  // Valor de cada parcela: começa com o das contas que já existem.
+  const valoresIniciais = contas.length > 1 ? contas.map((c) => String(c.valor).replace(".", ",")) : [];
+  const [valoresParcelas, setValoresParcelas] = useState<string[]>(valoresIniciais);
+  const mudouValores = valoresParcelas.join("|") !== valoresIniciais.join("|");
   const [salvando, setSalvando] = useState(false);
 
   const valorTotalInicial = movimento.custoUn
@@ -1227,14 +1240,14 @@ export function ModalEditarCompra({
 
       const mudouPagamentoOuValor =
         pagamento !== inicial.pagamento ||
-        (pagamento === "PRAZO" && vencimentos.join() !== inicial.vencimentos.join()) ||
+        (pagamento === "PRAZO" && (vencimentos.join() !== inicial.vencimentos.join() || mudouValores)) ||
         numValorTotal !== valorTotalInicial;
 
       const mudouPagamentoNota =
         !!movimento.referenciaId &&
         !algumaPaga &&
         (pagamento !== inicial.pagamento ||
-          (pagamento === "PRAZO" && vencimentos.join() !== inicial.vencimentos.join()) ||
+          (pagamento === "PRAZO" && (vencimentos.join() !== inicial.vencimentos.join() || mudouValores)) ||
           (pagamento === "AVISTA" && formaAVista !== movimento.formaAVista));
       if (mudouPagamentoNota) {
         // Refaz o boleto da nota inteira. Se já tinha boleto (com taxa ou item
@@ -1252,6 +1265,7 @@ export function ModalEditarCompra({
             fornecedor,
             obs: contas[0]?.obs ?? movimento.obs,
             compraId: movimento.referenciaId,
+            valoresManuais: vencimentos.length > 1 ? valoresParcelas : undefined,
           });
         }
         for (const m of itensDaNota) {
@@ -1297,6 +1311,7 @@ export function ModalEditarCompra({
             descricao: `Compra: ${numQtd} un de ${movimento.produtoNome}`,
             fornecedor,
             obs: movimento.obs,
+            valoresManuais: vencimentos.length > 1 ? valoresParcelas : undefined,
           });
         }
       } else {
@@ -1493,6 +1508,8 @@ export function ModalEditarCompra({
                 setFormaAVista={setFormaAVista}
                 vencimentos={vencimentos}
                 setVencimentos={setVencimentos}
+                valoresManuais={valoresParcelas}
+                setValoresManuais={setValoresParcelas}
                 valorTotal={contas.length > 0 ? contas.reduce((s, c) => s + c.valor, 0) : totalNota}
                 dataBase={movimento.data.slice(0, 10)}
                 bloqueado={
@@ -1515,6 +1532,8 @@ export function ModalEditarCompra({
             vencimentos={vencimentos}
             setVencimentos={setVencimentos}
             valorTotal={numValorTotal}
+            valoresManuais={valoresParcelas}
+            setValoresManuais={setValoresParcelas}
             bloqueado={
               algumaPaga
                 ? "Já tem parcela paga no Financeiro — a forma de pagamento não pode mais mudar por aqui."

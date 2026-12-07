@@ -130,11 +130,6 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     } catch {}
   }, [fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque, valoresParcelas]);
 
-  // Mudou a quantidade de parcelas: os valores digitados não servem mais.
-  useEffect(() => {
-    setValoresParcelas((v) => (v.length && v.length !== vencimentos.length ? [] : v));
-  }, [vencimentos.length]);
-
   function descartarRascunho() {
     setFornecedorId("");
     setNovoFornecedor(null);

@@ -5,7 +5,7 @@ import { History, Minus, Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { movimentosDaVenda, useDados, novoId } from "@/lib/store";
 import { comStatus } from "@/lib/pedidos";
-import { brl, caixasEUnidades, hojeISO, normalizar, temPalavras, paraNumero, somarDias, telefoneBR } from "@/lib/format";
+import { brl, caixasEUnidades, num, hojeISO, normalizar, temPalavras, paraNumero, somarDias, telefoneBR } from "@/lib/format";
 import { compararCategorias, nivelEstoque } from "@/lib/calc";
 import { COR_NIVEL } from "@/lib/categoriaVisual";
 import {
@@ -51,6 +51,15 @@ export function SeletorProdutos({
   aoMudarRetirada?: (retirada: boolean) => void;
 }) {
   const { produtos, vendas } = useDados();
+  // Comanda aberta ainda não baixou o estoque: mostra quanto está preso nelas.
+  const emComandas = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const v of vendas) {
+      if (v.status !== "ABERTA") continue;
+      for (const i of v.itens) m.set(i.produtoId, (m.get(i.produtoId) ?? 0) + i.qtd * (i.fator ?? 1));
+    }
+    return m;
+  }, [vendas]);
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const campoBusca = useRef<HTMLInputElement>(null);
@@ -265,6 +274,7 @@ export function SeletorProdutos({
               produto={p}
               preco={precoDe(p, retirada)}
               precoAntes={precoNormal(p, retirada)}
+              emComandas={emComandas.get(p.id) ?? 0}
               toques={toques.id === p.id ? toques.n : 0}
               aoEscolher={(qtd) => escolher(p, qtd)}
               precoCaixa={caixaFechada(p) ? precoMaco(p) : undefined}
@@ -335,11 +345,14 @@ function CartaoProduto({
   produto: p,
   preco,
   precoAntes,
+  emComandas = 0,
   toques,
   aoEscolher,
   precoCaixa,
   aoCaixa,
 }: {
+  /** Unidades em comandas abertas (ainda não saíram do estoque). */
+  emComandas?: number;
   produto: Produto;
   preco: number;
   /** Preço sem a promoção: aparece riscado quando é maior que o preço. */
@@ -386,7 +399,14 @@ function CartaoProduto({
             title="Estoque"
           >
             <span className={`h-2 w-2 shrink-0 rounded-full ${nivel.ponto}`} />
-            <span className="truncate">{textoEstoque(p)}</span>
+            <span className="min-w-0">
+              <span className="block truncate">{textoEstoque(p)}</span>
+              {emComandas > 0 && (
+                <span className="block text-[10px] leading-tight font-semibold text-texto-suave">
+                  ({num(emComandas)} em comandas abertas)
+                </span>
+              )}
+            </span>
           </span>
         )}
         {/* Cigarro: o toque no cartão já pergunta maço ou unidade. */}
