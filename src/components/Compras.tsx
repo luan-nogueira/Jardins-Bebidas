@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui";
 import { useDados, useHistorico } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { novoId } from "@/lib/db";
-import { brl, caixasEUnidades, dataBR, hojeISO, normalizar } from "@/lib/format";
+import { brl, caixasEUnidades, dataBR, hojeISO, normalizar, paraNumero } from "@/lib/format";
 import { paraCaixas } from "@/lib/calc";
 import type {
   ContaPagar,
@@ -39,6 +39,21 @@ function dividirParcelas(valor: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) =>
     (i === n - 1 ? centavos - base * (n - 1) : base) / 100,
   );
+}
+
+/**
+ * Valor de cada parcela: as digitadas valem como estão; as em branco dividem
+ * o que sobra do total. Com todas digitadas, vale a soma delas (boleto que
+ * veio diferente da nota).
+ */
+export function valoresDasParcelas(total: number, n: number, manuais: string[] = []): number[] {
+  const fixos = Array.from({ length: n }, (_, i) => (manuais[i]?.trim() ? Math.max(0, paraNumero(manuais[i])) : null));
+  const livres = fixos.filter((v) => v === null).length;
+  if (livres === 0) return fixos as number[];
+  const resto = Math.max(0, total - fixos.reduce<number>((s, v) => s + (v ?? 0), 0));
+  const auto = dividirParcelas(resto, livres);
+  let k = 0;
+  return fixos.map((v) => v ?? auto[k++]);
 }
 
 /** Contas a pagar de uma compra — aceita o formato antigo (uma conta só). */
@@ -78,10 +93,12 @@ export async function criarContasPrazo(
     fornecedor: { id?: string; nome?: string };
     obs?: string;
     compraId?: string;
+    /** Valor digitado de cada parcela (em branco = divide o resto). */
+    valoresManuais?: string[];
   },
 ): Promise<string[]> {
   const n = dados.vencimentos.length;
-  const valores = dividirParcelas(dados.valorTotal, n);
+  const valores = valoresDasParcelas(dados.valorTotal, n, dados.valoresManuais);
   const ids: string[] = [];
   for (let i = 0; i < valores.length; i++) {
     const id = novoId();
@@ -198,7 +215,12 @@ export function CamposPagamento({
   bloqueado,
   dataBase,
   podePrazo,
+  valoresManuais,
+  setValoresManuais,
 }: {
+  /** Com isso, o valor de cada parcela vira campo pra digitar. */
+  valoresManuais?: string[];
+  setValoresManuais?: (v: string[]) => void;
   /** A prazo cria contas a pagar — exige a permissão "financeiro". */
   podePrazo: boolean;
   pagamento: FormaCompra;
@@ -238,7 +260,15 @@ export function CamposPagamento({
   }
   const parcelas = vencimentos.length;
   const primeiro = vencimentos[0] ?? "";
-  const valores = valorTotal > 0 ? dividirParcelas(valorTotal, parcelas) : [];
+  const valores = valorTotal > 0 ? valoresDasParcelas(valorTotal, parcelas, valoresManuais) : [];
+  const somaParcelas = Math.round(valores.reduce((s, v) => s + v, 0) * 100) / 100;
+  const digitouAlgum = !!valoresManuais?.some((v) => v.trim());
+  function mudarValorParcela(i: number, v: string) {
+    if (!setValoresManuais) return;
+    const novos = Array.from({ length: parcelas }, (_, j) => valoresManuais?.[j] ?? "");
+    novos[i] = v;
+    setValoresManuais(novos);
+  }
 
   // Mudar parcelas, intervalo ou 1º vencimento recalcula as datas; editar a
   // data de uma parcela específica mexe só nela.
@@ -398,9 +428,20 @@ export function CamposPagamento({
                       onChange={(e) => mudarDataParcela(i, e.target.value)}
                       className="campo h-auto min-h-0 min-w-0 flex-1 px-2 py-1 text-sm"
                     />
-                    <span className="w-24 shrink-0 text-right font-semibold tabular-nums">
-                      {valores[i] !== undefined ? brl(valores[i]) : "—"}
-                    </span>
+                    {setValoresManuais ? (
+                      <input
+                        inputMode="decimal"
+                        aria-label={`Valor da parcela ${i + 1}`}
+                        placeholder={valores[i] !== undefined ? brl(valores[i]).replace("R$", "").trim() : ""}
+                        value={valoresManuais?.[i] ?? ""}
+                        onChange={(e) => mudarValorParcela(i, e.target.value)}
+                        className="campo h-auto min-h-0 w-28 shrink-0 px-2 py-1 text-right text-sm font-semibold tabular-nums"
+                      />
+                    ) : (
+                      <span className="w-24 shrink-0 text-right font-semibold tabular-nums">
+                        {valores[i] !== undefined ? brl(valores[i]) : "—"}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -408,9 +449,17 @@ export function CamposPagamento({
           )}
           <p className="text-xs text-texto-suave">
             {parcelas > 1
-              ? "Toque numa data pra mudar só aquela parcela. Cada parcela entra em Financeiro → Contas a pagar."
+              ? setValoresManuais
+                ? "Toque numa data ou num valor pra mudar só aquela parcela. Valor em branco divide o resto do total. Cada parcela entra em Financeiro → Contas a pagar."
+                : "Toque numa data pra mudar só aquela parcela. Cada parcela entra em Financeiro → Contas a pagar."
               : "Vai entrar em Financeiro → Contas a pagar com o valor total da compra."}
           </p>
+          {parcelas > 1 && digitouAlgum && Math.abs(somaParcelas - valorTotal) > 0.009 && (
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+              Soma das parcelas: {brl(somaParcelas)} (total {brl(valorTotal)}, diferença{" "}
+              {brl(Math.abs(somaParcelas - valorTotal))}). Os boletos entram com o valor das parcelas.
+            </p>
+          )}
         </div>
       )}
     </div>

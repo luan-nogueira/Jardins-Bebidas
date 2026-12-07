@@ -47,6 +47,7 @@ interface Rascunho {
   obs: string;
   taxa: string;
   foraEstoque: string;
+  valoresParcelas?: string[];
 }
 
 function lerRascunho(): Rascunho | null {
@@ -114,6 +115,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
   const [taxa, setTaxa] = useState(rascunho?.taxa ?? "");
   // Item da nota que não entra no estoque (ex.: copo, material): só soma no boleto.
   const [foraEstoque, setForaEstoque] = useState(rascunho?.foraEstoque ?? "");
+  // Valor digitado de cada parcela (boleto que veio com valores diferentes).
+  const [valoresParcelas, setValoresParcelas] = useState<string[]>(rascunho?.valoresParcelas ?? []);
 
   // Guarda a nota a cada mudança (só se já tem algo digitado).
   useEffect(() => {
@@ -121,11 +124,16 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     try {
       if (vazio) localStorage.removeItem(CHAVE_RASCUNHO);
       else {
-        const r: Rascunho = { fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque };
+        const r: Rascunho = { fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque, valoresParcelas };
         localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(r));
       }
     } catch {}
-  }, [fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque]);
+  }, [fornecedorId, novoFornecedor, nota, data, linhas, pagamento, formaAVista, vencimentos, obs, taxa, foraEstoque, valoresParcelas]);
+
+  // Mudou a quantidade de parcelas: os valores digitados não servem mais.
+  useEffect(() => {
+    setValoresParcelas((v) => (v.length && v.length !== vencimentos.length ? [] : v));
+  }, [vencimentos.length]);
 
   function descartarRascunho() {
     setFornecedorId("");
@@ -139,6 +147,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
     setObs("");
     setTaxa("");
     setForaEstoque("");
+    setValoresParcelas([]);
     setRecuperado(false);
   }
   const [salvando, setSalvando] = useState(false);
@@ -207,6 +216,7 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
               .filter(Boolean)
               .join(" · ") || undefined,
           compraId,
+          valoresManuais: vencimentos.length > 1 ? valoresParcelas : undefined,
         });
       }
 
@@ -364,6 +374,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           setVencimentos={setVencimentos}
           valorTotal={aPagar}
           dataBase={data}
+          valoresManuais={valoresParcelas}
+          setValoresManuais={setValoresParcelas}
         />
       )}
 
