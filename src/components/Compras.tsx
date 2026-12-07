@@ -1106,6 +1106,19 @@ export function ModalEditarCompra({
   const numQtd = Number(cx || 0) * unPorCaixa + Number(un || 0);
   const numValorTotal = Number(valorTotal) || 0;
 
+  // Item de nota: o pagamento é da nota inteira (todos os itens da mesma referência).
+  const itensDaNota = useMemo(
+    () => (movimento.referenciaId ? movimentos.filter((m) => m.referenciaId === movimento.referenciaId) : []),
+    [movimento.referenciaId, movimentos],
+  );
+  const totalNota =
+    Math.round(
+      itensDaNota.reduce(
+        (s, m) => s + (m.id === movimento.id ? numValorTotal : m.quantidadeUn * (m.custoUn ?? 0)),
+        0,
+      ) * 100,
+    ) / 100;
+
   function mudarQtd(novoCx: string, novoUn: string) {
     setCx(novoCx);
     setUn(novoUn);
@@ -1167,6 +1180,61 @@ export function ModalEditarCompra({
         pagamento !== inicial.pagamento ||
         (pagamento === "PRAZO" && vencimentos.join() !== inicial.vencimentos.join()) ||
         numValorTotal !== valorTotalInicial;
+
+      const mudouPagamentoNota =
+        !!movimento.referenciaId &&
+        !algumaPaga &&
+        (pagamento !== inicial.pagamento ||
+          (pagamento === "PRAZO" && vencimentos.join() !== inicial.vencimentos.join()) ||
+          (pagamento === "AVISTA" && formaAVista !== movimento.formaAVista));
+      if (mudouPagamentoNota) {
+        // Refaz o boleto da nota inteira. Se já tinha boleto (com taxa ou item
+        // fora do estoque), mantém o valor dele, só ajustando a diferença deste item.
+        const totalContas = contas.reduce((s, c) => s + c.valor, 0);
+        const valorBoleto =
+          totalContas > 0 ? Math.round((totalContas + numValorTotal - valorTotalInicial) * 100) / 100 : totalNota;
+        for (const c of contas) await removerContaPagar(c.id);
+        let idsNota: string[] | undefined;
+        if (pagamento === "PRAZO" && valorBoleto > 0) {
+          idsNota = await criarContasPrazo(salvarContaPagar, {
+            valorTotal: valorBoleto,
+            vencimentos,
+            descricao: `Entrada${fornecedor.nome ? `: ${fornecedor.nome}` : ""}${movimento.nota ? ` NF ${movimento.nota}` : ""}`,
+            fornecedor,
+            obs: contas[0]?.obs ?? movimento.obs,
+            compraId: movimento.referenciaId,
+          });
+        }
+        for (const m of itensDaNota) {
+          if (m.id === movimento.id) continue;
+          await salvarMovimento({
+            ...m,
+            pagamento,
+            formaAVista: pagamento === "AVISTA" ? formaAVista : undefined,
+            contaPagarId: undefined,
+            contaPagarIds: idsNota,
+          });
+        }
+        await salvarMovimento({
+          ...movimento,
+          fornecedorId: fornecedor.id,
+          pagamento,
+          formaAVista: pagamento === "AVISTA" ? formaAVista : undefined,
+          contaPagarId: undefined,
+          contaPagarIds: idsNota,
+          quantidadeUn: numQtd,
+          custoUn: numValorTotal > 0 ? numValorTotal / numQtd : 0,
+          obs: obsComLancado(movimento.obs, cx, un),
+        });
+        if (produto && (numQtd !== movimento.quantidadeUn || numValorTotal !== valorTotalInicial)) {
+          const precoCusto = custoMedioCorrigido(numValorTotal > 0 ? numValorTotal / numQtd : 0);
+          await somarEstoque(produto.id, numQtd - movimento.quantidadeUn, {
+            precoCusto: precoCusto ?? produto.precoCusto,
+          });
+        }
+        aoFechar();
+        return;
+      }
 
       let ids = contas.map((c) => c.id);
       if (mudouPagamentoOuValor && !algumaPaga && !movimento.referenciaId) {
@@ -1362,10 +1430,32 @@ export function ModalEditarCompra({
         />
 
         {movimento.referenciaId ? (
-          <p className="rounded-xl bg-superficie-2 px-3 py-2 text-xs text-texto-suave">
-            Este item faz parte da nota{movimento.nota ? ` ${movimento.nota}` : ""} — o
-            pagamento e as parcelas são da nota inteira e se ajustam em Financeiro → Contas a pagar.
-          </p>
+          <div className="space-y-2">
+            <p className="rounded-xl bg-superficie-2 px-3 py-2 text-xs text-texto-suave">
+              Este item faz parte da nota{movimento.nota ? ` ${movimento.nota}` : ""} ({itensDaNota.length}{" "}
+              produto(s), {brl(totalNota)}). Mudar o pagamento aqui muda o da nota inteira.
+            </p>
+            {totalNota > 0 && (
+              <CamposPagamento
+                podePrazo={permissoes.financeiro}
+                pagamento={pagamento}
+                setPagamento={setPagamento}
+                formaAVista={formaAVista}
+                setFormaAVista={setFormaAVista}
+                vencimentos={vencimentos}
+                setVencimentos={setVencimentos}
+                valorTotal={contas.length > 0 ? contas.reduce((s, c) => s + c.valor, 0) : totalNota}
+                dataBase={movimento.data.slice(0, 10)}
+                bloqueado={
+                  algumaPaga
+                    ? "O boleto desta nota já foi pago no Financeiro: a forma de pagamento não pode mais mudar por aqui."
+                    : !permissoes.financeiro && movimento.pagamento === "PRAZO"
+                      ? "Mudar o pagamento de uma compra a prazo exige acesso ao Financeiro."
+                      : undefined
+                }
+              />
+            )}
+          </div>
         ) : numValorTotal > 0 ? (
           <CamposPagamento
             podePrazo={permissoes.financeiro}
