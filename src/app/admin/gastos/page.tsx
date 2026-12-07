@@ -36,6 +36,7 @@ import {
   apagarComprovante,
   diaSaida,
   ehGasto,
+  boletoParecido,
   grupoSaida,
   type FormaGasto,
   comprimirFoto,
@@ -384,6 +385,43 @@ function Gastos() {
         }
       }
       const agora = new Date().toISOString();
+      // Boleto que já está no Financeiro (nota de entrada a prazo): dá baixa nele
+      // em vez de lançar outro gasto, senão a saída conta duas vezes.
+      const jaTem = ehFornecedor && !editando
+        ? boletoParecido(contasPagar, { fornecedorId, fornecedorNome: nomeFornecedor, valor, dia: form.dia }, false, fornecedores)
+        : undefined;
+      if (jaTem && !jaTem.pago) {
+        const ok = window.confirm(
+          `Esse boleto já está em Contas a pagar:
+${jaTem.descricao} · ${brl(jaTem.valor)} · vence ${dataBR(jaTem.vencimento)}
+
+OK = dar baixa nele (não lança outro).
+Cancelar = não fazer nada.`,
+        );
+        if (ok) {
+          await salvarContaPagar({
+            ...jaTem,
+            pago: true,
+            pagoEm: form.dia === hojeISO() ? agora : new Date(`${form.dia}T12:00:00`).toISOString(),
+            forma: form.forma,
+            pagoPor: form.doBolso ? meuNome : CAIXA_DA_LOJA,
+          });
+          setFeito(`Baixa dada no boleto ${jaTem.descricao}`);
+          setTimeout(() => setFeito(""), 3000);
+          setForm(novoForm());
+        }
+        return;
+      }
+      if (
+        jaTem &&
+        !window.confirm(
+          `Esse boleto já foi pago em ${dataBR(diaSaida(jaTem))}:
+${jaTem.descricao} · ${brl(jaTem.valor)}
+
+Lançar de novo mesmo assim? A saída vai contar duas vezes.`,
+        )
+      )
+        return;
       // Meio-dia local: o dia escolhido não "volta" um dia ao virar UTC.
       const pagoEm = form.dia === hojeISO() ? agora : new Date(`${form.dia}T12:00:00`).toISOString();
       const base = editando ?? ({ id: novoId(), criadoEm: agora } as ContaPagar);

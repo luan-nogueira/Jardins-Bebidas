@@ -1,4 +1,9 @@
-import { brl } from "@/lib/format";
+"use client";
+
+import { useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { Modal } from "@/components/ui";
+import { brl, dataBR, num } from "@/lib/format";
 import type { resultadoDoMes } from "@/lib/gastos";
 
 const pct = (v: number, total: number) => (total > 0 ? `${((v / total) * 100).toFixed(1).replace(".", ",")}%` : "");
@@ -24,6 +29,7 @@ export function ResultadoMes({ resultado: r }: { resultado: ReturnType<typeof re
     </div>
   );
   const base = r.porPlanilha ? r.entrou : r.vendaBruta;
+  const [verBafo, setVerBafo] = useState(false);
   const negativo = r.lucroLiquido < 0;
   return (
     <section className="card elevar px-5 py-4">
@@ -33,7 +39,9 @@ export function ResultadoMes({ resultado: r }: { resultado: ReturnType<typeof re
           {linha(r.porPlanilha ? "Entrou" : "Venda bruta", base, "")}
           {r.bafo > 0 && (
             <>
-              {linha("Bafo (de terceiro, repassado)", r.bafo, "−")}
+              <button type="button" className="block w-full text-left" onClick={() => setVerBafo(true)}>
+                {linha("Bafo (de terceiro, repassado) · ver vendas", r.bafo, "−")}
+              </button>
               {linha("Venda da loja", r.vendaLoja, "=", true)}
             </>
           )}
@@ -59,8 +67,17 @@ export function ResultadoMes({ resultado: r }: { resultado: ReturnType<typeof re
         </div>
       </div>
       {r.bafo > 0 && (
-        <div className="mt-3 rounded-xl bg-superficie-2 px-3 py-2 text-xs">
-          <p className="font-bold">Bafo (anexo, não é da loja)</p>
+        <button
+          type="button"
+          onClick={() => setVerBafo(true)}
+          className="mt-3 block w-full rounded-xl bg-superficie-2 px-3 py-2 text-left text-xs"
+        >
+          <p className="flex items-center justify-between font-bold">
+            Bafo (anexo, não é da loja)
+            <span className="flex items-center text-acento">
+              Ver vendas <ChevronRight className="size-4" />
+            </span>
+          </p>
           <div className="mt-1 grid grid-cols-3 gap-2 tabular-nums">
             <span>
               <span className="block text-texto-suave">Vendido no sistema</span>
@@ -75,8 +92,40 @@ export function ResultadoMes({ resultado: r }: { resultado: ReturnType<typeof re
               {brl(Math.max(0, r.bafoVendido - r.bafoRepassado))}
             </span>
           </div>
-        </div>
+        </button>
       )}
+      <Modal aberto={verBafo} aoFechar={() => setVerBafo(false)} titulo="Vendas do Bafo no mês">
+        {r.bafoDias.length === 0 ? (
+          <p className="text-sm text-texto-suave">Nenhum item do Bafo vendido no sistema neste mês.</p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-baseline justify-between rounded-xl bg-superficie-2 px-3 py-2">
+              <span className="text-sm font-bold">Total do mês</span>
+              <span className="font-black tabular-nums">{brl(r.bafoVendido)}</span>
+            </div>
+            {r.bafoDias.map((d) => (
+              <div key={d.dia} className="rounded-xl border border-borda px-3 py-2">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-bold">{dataBR(d.dia)}</span>
+                  <span className="font-bold tabular-nums">{brl(d.total)}</span>
+                </div>
+                <p className="text-xs text-texto-suave">{d.comandas} venda(s)</p>
+                <div className="mt-1 space-y-0.5 text-sm">
+                  {d.itens.map((i) => (
+                    <div key={i.nome} className="flex justify-between gap-3">
+                      <span className="text-texto-suave">
+                        {num(i.qtd)}x {i.nome}
+                      </span>
+                      <span className="tabular-nums">{brl(i.total)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <p className="text-xs text-texto-suave">O dia é o do caixa: venda depois da meia-noite conta no dia anterior.</p>
+          </div>
+        )}
+      </Modal>
       {r.porPlanilha && (
         <p className="mt-2 text-xs text-texto-suave">
           Mês com fechamento do sistema antigo, que não tem o custo de cada produto: aqui o lucro bruto é o que

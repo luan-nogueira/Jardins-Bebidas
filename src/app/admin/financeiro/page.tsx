@@ -1,6 +1,6 @@
 "use client";
 
-import { apagarComprovante } from "@/lib/gastos";
+import { apagarComprovante, boletoParecido, diaSaida } from "@/lib/gastos";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -241,6 +241,19 @@ function FinanceiroPageInterno() {
   }
 
   async function alternarPago(c: ContaPagar) {
+    if (!c.pago && !c.categoria) {
+      const gasto = boletoParecido(contasPagar, { ...c, dia: hojeISO() }, true, fornecedores);
+      if (
+        gasto &&
+        !window.confirm(
+          `Esse boleto parece já lançado em Gastos:
+${gasto.descricao} · ${brl(gasto.valor)} · ${dataBR(diaSaida(gasto))}
+
+Dar baixa mesmo assim? A saída vai contar duas vezes.`,
+        )
+      )
+        return;
+    }
     await salvarContaPagar({
       ...c,
       pago: !c.pago,

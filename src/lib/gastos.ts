@@ -137,6 +137,37 @@ export function bafoVendidoNoMes(mes: string, vendas: Venda[]): number {
   return Math.round(total * 100) / 100;
 }
 
+export type DiaBafo = { dia: string; total: number; comandas: number; itens: { nome: string; qtd: number; total: number }[] };
+
+/** Relatório do Bafo no mês: por dia (dia do caixa), com os itens somados. */
+export function bafoPorDia(mes: string, vendas: Venda[]): DiaBafo[] {
+  const dias = new Map<string, { total: number; vendas: Set<string>; itens: Map<string, { qtd: number; total: number }> }>();
+  for (const v of vendas) {
+    if (v.status !== "FINALIZADA" || !v.finalizadaEm) continue;
+    const dia = diaMovimento(v.finalizadaEm);
+    if (!dia.startsWith(mes)) continue;
+    for (const i of v.itens) {
+      if (!ehItemBafo(i.nome)) continue;
+      const d = dias.get(dia) ?? { total: 0, vendas: new Set<string>(), itens: new Map() };
+      const it = d.itens.get(i.nome) ?? { qtd: 0, total: 0 };
+      it.qtd += i.qtd;
+      it.total += i.qtd * i.precoUn;
+      d.itens.set(i.nome, it);
+      d.total += i.qtd * i.precoUn;
+      d.vendas.add(v.id);
+      dias.set(dia, d);
+    }
+  }
+  return [...dias.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([dia, d]) => ({
+      dia,
+      total: Math.round(d.total * 100) / 100,
+      comandas: d.vendas.size,
+      itens: [...d.itens.entries()].map(([nome, it]) => ({ nome, ...it })).sort((a, b) => b.total - a.total),
+    }));
+}
+
 /**
  * Regra do Nilo (01/12/2026): lucro bruto é o lucro da venda, venda − custo dos
  * produtos vendidos; − despesas fixas = lucro líquido. A venda bruta tem o
@@ -189,6 +220,7 @@ export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, ven
     bafo,
     bafoVendido,
     bafoRepassado,
+    bafoDias: bafoPorDia(mes, vendas),
     vendaLoja,
     reposicao: soma.REPOSICAO,
     fixas: soma.FIXA,
@@ -206,6 +238,32 @@ export function iconeGasto(categoria: string): LucideIcon {
 /** Lançamento feito pela tela Gastos (e não uma conta a pagar de fornecedor). */
 export function ehGasto(c: ContaPagar): boolean {
   return !!c.categoria;
+}
+
+/**
+ * Mesmo boleto lançado duas vezes: a conta da nota de entrada (Financeiro) e um
+ * gasto de Fornecedores (Gastos), mesmo fornecedor e mesmo valor, até 15 dias
+ * de diferença. `ladoGasto`: procura do lado oposto ao que está sendo lançado.
+ */
+export function boletoParecido(
+  contas: ContaPagar[],
+  alvo: { id?: string; fornecedorId?: string; fornecedorNome?: string; valor: number; dia: string },
+  procurarGasto: boolean,
+  fornecedores: Pick<Fornecedor, "id" | "nome">[] = [],
+): ContaPagar | undefined {
+  const nomeDe = (c: { fornecedorId?: string; fornecedorNome?: string }) =>
+    (c.fornecedorNome ?? fornecedores.find((f) => f.id === c.fornecedorId)?.nome ?? "").trim().toLocaleLowerCase("pt-BR");
+  const nomeAlvo = nomeDe(alvo);
+  const dist = (a: string, b: string) => Math.abs(new Date(a).getTime() - new Date(b).getTime()) / 86400000;
+  return contas.find(
+    (c) =>
+      c.id !== alvo.id &&
+      ehGasto(c) === procurarGasto &&
+      (!procurarGasto || c.categoria === CATEGORIA_FORNECEDOR) &&
+      Math.abs(c.valor - alvo.valor) < 0.01 &&
+      ((!!alvo.fornecedorId && c.fornecedorId === alvo.fornecedorId) || (!!nomeAlvo && nomeDe(c) === nomeAlvo)) &&
+      dist(c.pago ? diaSaida(c) : c.vencimento, alvo.dia) <= 15,
+  );
 }
 
 /** Dia em que o dinheiro saiu. */
