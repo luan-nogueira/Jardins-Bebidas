@@ -81,6 +81,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
   const [obs, setObs] = useState("");
   // Taxa do boleto: entra só na conta a pagar, não no custo dos produtos.
   const [taxa, setTaxa] = useState("");
+  // Item da nota que não entra no estoque (ex.: copo, material): só soma no boleto.
+  const [foraEstoque, setForaEstoque] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   const sugestoes = useMemo(() => {
@@ -118,7 +120,8 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
   });
   const total = calculadas.reduce((s, l) => s + l.subtotal, 0);
   const valorTaxa = pagamento === "PRAZO" ? Math.max(0, paraNumero(taxa)) : 0;
-  const aPagar = Math.round((total + valorTaxa) * 100) / 100;
+  const valorFora = pagamento === "PRAZO" ? Math.max(0, paraNumero(foraEstoque)) : 0;
+  const aPagar = Math.round((total + valorTaxa + valorFora) * 100) / 100;
   const valido = calculadas.length > 0 && calculadas.every((l) => l.qtd > 0 && l.produto);
 
   async function salvar() {
@@ -137,7 +140,12 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
           descricao,
           fornecedor,
           obs:
-            [valorTaxa > 0 ? `Nota ${brl(total)} + taxa do boleto ${brl(valorTaxa)}` : "", obs.trim()]
+            [
+              valorFora > 0 ? `Itens fora do estoque ${brl(valorFora)}` : "",
+              valorTaxa > 0 ? `Taxa do boleto ${brl(valorTaxa)}` : "",
+              valorFora > 0 || valorTaxa > 0 ? `Produtos ${brl(total)}` : "",
+              obs.trim(),
+            ]
               .filter(Boolean)
               .join(" · ") || undefined,
           compraId,
@@ -292,6 +300,23 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
 
       {total > 0 && pagamento === "PRAZO" && (
         <div>
+          <label className="rotulo" htmlFor="ent-fora">Itens da nota que não entram no estoque (R$)</label>
+          <input
+            id="ent-fora"
+            className="campo"
+            inputMode="decimal"
+            placeholder="opcional, ex.: 45,00"
+            value={foraEstoque}
+            onChange={(e) => setForaEstoque(e.target.value)}
+          />
+          <p className="mt-1 text-xs text-texto-suave">
+            Some aqui o valor dos itens da nota que não são produto do estoque: entra só no boleto.
+          </p>
+        </div>
+      )}
+
+      {total > 0 && pagamento === "PRAZO" && (
+        <div>
           <label className="rotulo" htmlFor="ent-taxa">Taxa do boleto (R$)</label>
           <input
             id="ent-taxa"
@@ -301,10 +326,11 @@ function FormEntrada({ aoFechar }: { aoFechar: () => void }) {
             value={taxa}
             onChange={(e) => setTaxa(e.target.value)}
           />
-          {valorTaxa > 0 && (
+          {(valorTaxa > 0 || valorFora > 0) && (
             <p className="mt-1 text-xs text-texto-suave">
-              Valor a pagar: <span className="font-bold text-texto">{brl(aPagar)}</span> (nota {brl(total)} + taxa{" "}
-              {brl(valorTaxa)}). O custo dos produtos continua o da nota.
+              Valor do boleto: <span className="font-bold text-texto">{brl(aPagar)}</span> (produtos {brl(total)}
+              {valorFora > 0 && <> + fora do estoque {brl(valorFora)}</>}
+              {valorTaxa > 0 && <> + taxa {brl(valorTaxa)}</>}). O custo dos produtos não muda.
             </p>
           )}
         </div>
