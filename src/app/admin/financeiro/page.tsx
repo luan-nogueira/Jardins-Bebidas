@@ -1,6 +1,14 @@
 "use client";
 
-import { apagarComprovante, boletoParecido, diaSaida } from "@/lib/gastos";
+import {
+  CAIXA_DA_LOJA,
+  FORMAS_GASTO,
+  ROTULO_FORMA_GASTO,
+  apagarComprovante,
+  boletoParecido,
+  diaSaida,
+  type FormaGasto,
+} from "@/lib/gastos";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -168,6 +176,7 @@ function FinanceiroPageInterno() {
   const [excluindo, setExcluindo] = useState<ContaPagar | null>(null);
   /** Conta cuja bolinha foi tocada — só muda depois de confirmar (toque sem querer ao rolar). */
   const [confirmandoPago, setConfirmandoPago] = useState<ContaPagar | null>(null);
+  const [formaPago, setFormaPago] = useState<FormaGasto>("BOLETO");
 
   function abrirNova() {
     setEditando(null);
@@ -240,7 +249,7 @@ function FinanceiroPageInterno() {
     }
   }
 
-  async function alternarPago(c: ContaPagar) {
+  async function alternarPago(c: ContaPagar, forma?: FormaGasto) {
     if (!c.pago && !c.categoria) {
       const gasto = boletoParecido(contasPagar, { ...c, dia: hojeISO() }, true, fornecedores);
       if (
@@ -258,6 +267,7 @@ Dar baixa mesmo assim? A saída vai contar duas vezes.`,
       ...c,
       pago: !c.pago,
       pagoEm: !c.pago ? new Date().toISOString() : undefined,
+      ...(!c.pago && forma ? { forma, pagoPor: c.pagoPor ?? CAIXA_DA_LOJA } : {}),
     });
     if (!c.pago && c.mensal) await criarProximoMes(c);
   }
@@ -451,7 +461,10 @@ Dar baixa mesmo assim? A saída vai contar duas vezes.`,
                 return (
                   <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                     <button
-                      onClick={() => setConfirmandoPago(c)}
+                      onClick={() => {
+                        setFormaPago(c.forma ?? (c.compraId || c.fornecedorId ? "BOLETO" : "PIX"));
+                        setConfirmandoPago(c);
+                      }}
                       className="shrink-0 text-texto-suave transition hover:text-acento"
                       aria-label={c.pago ? "Marcar como pendente" : "Marcar como paga"}
                     >
@@ -733,7 +746,7 @@ Dar baixa mesmo assim? A saída vai contar duas vezes.`,
               onClick={async () => {
                 const c = confirmandoPago;
                 setConfirmandoPago(null);
-                if (c) await alternarPago(c);
+                if (c) await alternarPago(c, formaPago);
               }}
             >
               {confirmandoPago?.pago ? "Sim, não foi paga" : "Sim, paguei"}
@@ -752,6 +765,25 @@ Dar baixa mesmo assim? A saída vai contar duas vezes.`,
                 ? `Ela volta a ficar pendente, com vencimento em ${dataBR(confirmandoPago.vencimento)}, e sai das saídas do mês.`
                 : "Ela entra hoje nas saídas do mês, em Gastos."}
             </p>
+            {!confirmandoPago.pago && (
+              <div>
+                <span className="rotulo">Pagou como?</span>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {FORMAS_GASTO.map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFormaPago(f)}
+                      className={`h-10 rounded-xl border text-xs font-bold transition ${
+                        formaPago === f ? "border-acento bg-acento/10 text-acento" : "border-borda text-texto-suave"
+                      }`}
+                    >
+                      {ROTULO_FORMA_GASTO[f].replace(/^Cartão (\p{L})/u, (_, l: string) => l.toUpperCase())}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Modal>
