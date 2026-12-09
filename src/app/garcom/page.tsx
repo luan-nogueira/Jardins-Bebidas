@@ -85,7 +85,7 @@ function ListaMesas() {
   const quem = useQuemSou();
   const agora = useAgora();
   const [totalMesas, setTotalMesas] = useState(40);
-  const [totalBistros, setTotalBistros] = useState(10);
+  const [totalBistros, setTotalBistros] = useState(20);
   const [configurando, setConfigurando] = useState(false);
   const [totalDigitado, setTotalDigitado] = useState("");
   const [bistrosDigitado, setBistrosDigitado] = useState("");
@@ -96,7 +96,7 @@ function ListaMesas() {
 
   useEffect(() => {
     setTotalMesas(lerTotal(CHAVE_TOTAL_MESAS, 40, 1));
-    setTotalBistros(lerTotal(CHAVE_TOTAL_BISTROS, 10, 0));
+    setTotalBistros(lerTotal(CHAVE_TOTAL_BISTROS, 20, 0));
   }, []);
 
   // Vindo de "Outra comanda nesta mesa": já abre a janela com a mesa preenchida.
