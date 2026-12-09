@@ -34,7 +34,7 @@ import { useDados, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, horaBR } from "@/lib/format";
 import { adicionarItem, adicionarMaco, numeroVenda, pagoVenda, saldoVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
-import { comStatus, minutosDesde, nomeComanda, pedidoEmAndamento } from "@/lib/pedidos";
+import { comStatus, minutosDesde, nomeComanda, normalizarMesa, pedidoEmAndamento, rotuloMesa } from "@/lib/pedidos";
 import { ROTULO_SETOR, type Pedido, type Produto, type SetorPedido, type Venda } from "@/lib/types";
 
 export default function GarcomPage() {
@@ -64,12 +64,16 @@ function compararMesa(a: Venda, b: Venda) {
 
 const CHAVE_TOTAL_MESAS = "jardins:garcom-total-mesas";
 
-function lerTotalMesas() {
+const CHAVE_TOTAL_BISTROS = "jardins:garcom-total-bistros";
+const BISTRO = "Bistrô ";
+
+function lerTotal(chave: string, padrao: number, min: number) {
   try {
-    const n = Number(localStorage.getItem(CHAVE_TOTAL_MESAS));
-    return n >= 1 && n <= 500 ? n : 40;
+    const v = localStorage.getItem(chave);
+    const n = Number(v);
+    return v !== null && n >= min && n <= 500 ? n : padrao;
   } catch {
-    return 40;
+    return padrao;
   }
 }
 
@@ -81,14 +85,19 @@ function ListaMesas() {
   const quem = useQuemSou();
   const agora = useAgora();
   const [totalMesas, setTotalMesas] = useState(40);
+  const [totalBistros, setTotalBistros] = useState(10);
   const [configurando, setConfigurando] = useState(false);
   const [totalDigitado, setTotalDigitado] = useState("");
+  const [bistrosDigitado, setBistrosDigitado] = useState("");
   const [abrindo, setAbrindo] = useState(false);
   const [mesa, setMesa] = useState("");
   const [nome, setNome] = useState("");
   const [salvando, setSalvando] = useState(false);
 
-  useEffect(() => setTotalMesas(lerTotalMesas()), []);
+  useEffect(() => {
+    setTotalMesas(lerTotal(CHAVE_TOTAL_MESAS, 40, 1));
+    setTotalBistros(lerTotal(CHAVE_TOTAL_BISTROS, 10, 0));
+  }, []);
 
   // Vindo de "Outra comanda nesta mesa": já abre a janela com a mesa preenchida.
   useEffect(() => {
@@ -110,13 +119,18 @@ function ListaMesas() {
     return m;
   }, [abertas]);
   // 1..N, mais qualquer mesa aberta fora disso (ex.: "50", "Varanda").
-  const numeros = useMemo(() => {
+  // Bistrôs ("Bistrô 1".."Bistrô N") ficam numa grade à parte.
+  const { numeros, bistros } = useMemo(() => {
     const base = Array.from({ length: totalMesas }, (_, i) => String(i + 1));
-    const extras = [...porMesa.keys()].filter((m) => !base.includes(m));
-    return [...base, ...extras];
-  }, [totalMesas, porMesa]);
+    const baseB = Array.from({ length: totalBistros }, (_, i) => `${BISTRO}${i + 1}`);
+    const abertasK = [...porMesa.keys()];
+    const extras = abertasK.filter((m) => !m.startsWith(BISTRO) && !base.includes(m));
+    const extrasB = abertasK.filter((m) => m.startsWith(BISTRO) && !baseB.includes(m));
+    return { numeros: [...base, ...extras], bistros: [...baseB, ...extrasB] };
+  }, [totalMesas, totalBistros, porMesa]);
   const semMesa = abertas.filter((v) => !v.mesa);
-  const jaAbertas = mesa.trim() ? (porMesa.get(mesa.trim()) ?? []) : [];
+  const mesaFinal = normalizarMesa(mesa);
+  const jaAbertas = mesaFinal ? (porMesa.get(mesaFinal) ?? []) : [];
   const faltaNome = jaAbertas.length > 0 && !nome.trim();
   const prontosTotal = pedidos.filter((p) => p.status === "PRONTO").length;
 
@@ -132,14 +146,14 @@ function ListaMesas() {
   }
 
   async function abrir() {
-    if (!mesa.trim() || faltaNome) return;
+    if (!mesaFinal || faltaNome) return;
     setSalvando(true);
     try {
       const comanda = novaVenda(
         {
           tipo: "COMANDA",
           itens: [],
-          mesa: mesa.trim(),
+          mesa: mesaFinal,
           clienteNome: nome.trim() || undefined,
           garcom: quem,
           operador: usuario?.email ?? undefined,
@@ -158,14 +172,79 @@ function ListaMesas() {
 
   function salvarTotal() {
     const n = Math.round(Number(totalDigitado));
-    if (!(n >= 1 && n <= 500)) return;
+    const b = Math.round(Number(bistrosDigitado || 0));
+    if (!(n >= 1 && n <= 500) || !(b >= 0 && b <= 500)) return;
     setTotalMesas(n);
+    setTotalBistros(b);
     try {
       localStorage.setItem(CHAVE_TOTAL_MESAS, String(n));
+      localStorage.setItem(CHAVE_TOTAL_BISTROS, String(b));
     } catch {
       // sem armazenamento: vale só até recarregar
     }
     setConfigurando(false);
+  }
+
+  function grade(lista_: string[]) {
+    return (
+          <ul className="mx-4 grid grid-cols-4 gap-2 sm:grid-cols-6 md:mx-6 lg:grid-cols-8 xl:grid-cols-10">
+            {lista_.map((n) => {
+              const lista = porMesa.get(n) ?? [];
+              const curto = n.startsWith(BISTRO) ? `B${n.slice(BISTRO.length)}` : n;
+              const nomeM = rotuloMesa(n);
+              const v = lista[0];
+              const varias = lista.length > 1;
+              const ids = new Set(lista.map((x) => x.id));
+              const dela = pedidos.filter((p) => ids.has(p.vendaId));
+              const totalMesa = lista.reduce((t, x) => t + totalVenda(x), 0);
+              const prontos = dela.filter((p) => p.status === "PRONTO").length;
+              const naCozinha = dela.some((p) => p.status === "NOVO" || p.status === "PREPARANDO");
+              const cor = !v
+                ? "bg-emerald-500 text-white hover:bg-emerald-600"
+                : prontos > 0
+                  ? "animate-pulse bg-sky-500 text-white ring-4 ring-sky-400/40"
+                  : "bg-amber-400 text-amber-950 hover:bg-amber-300";
+              return (
+                <li key={n}>
+                  <button
+                    onClick={() => tocar(n)}
+                    className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-xl px-1 shadow-sm transition active:scale-95 ${cor}`}
+                    aria-label={
+                      varias
+                        ? `${nomeM}, ${lista.length} comandas`
+                        : v
+                          ? `${nomeM}, ocupada${v.clienteNome ? ` por ${v.clienteNome}` : ""}`
+                          : `${nomeM}, livre`
+                    }
+                  >
+                    <span className={`leading-none font-black tabular-nums ${curto.length > 3 ? "text-sm" : "text-2xl"}`}>{curto}</span>
+                    {varias ? (
+                      <>
+                        <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
+                          {lista.length} comandas
+                        </span>
+                        <span className="text-[10px] leading-tight font-semibold tabular-nums opacity-80">{brl(totalMesa)}</span>
+                      </>
+                    ) : v && (
+                      <>
+                        <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
+                          {v.clienteNome ?? brl(totalVenda(v))}
+                        </span>
+                        {v.clienteNome && (
+                          <span className="text-[10px] leading-tight font-semibold tabular-nums opacity-80">
+                            {brl(totalVenda(v))}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {prontos > 0 && <BellRing className="absolute top-1 right-1 h-3.5 w-3.5" />}
+                    {!prontos && naCozinha && <ChefHat className="absolute top-1 right-1 h-3.5 w-3.5 opacity-70" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+    );
   }
 
   return (
@@ -187,6 +266,7 @@ function ListaMesas() {
               className="btn-secundario px-3"
               onClick={() => {
                 setTotalDigitado(String(totalMesas));
+                setBistrosDigitado(String(totalBistros));
                 setConfigurando(true);
               }}
               aria-label="Quantidade de mesas"
@@ -221,61 +301,14 @@ function ListaMesas() {
         </span>
       </div>
 
-      <ul className="mx-4 grid grid-cols-4 gap-2 sm:grid-cols-6 md:mx-6 lg:grid-cols-8 xl:grid-cols-10">
-        {numeros.map((n) => {
-          const lista = porMesa.get(n) ?? [];
-          const v = lista[0];
-          const varias = lista.length > 1;
-          const ids = new Set(lista.map((x) => x.id));
-          const dela = pedidos.filter((p) => ids.has(p.vendaId));
-          const totalMesa = lista.reduce((t, x) => t + totalVenda(x), 0);
-          const prontos = dela.filter((p) => p.status === "PRONTO").length;
-          const naCozinha = dela.some((p) => p.status === "NOVO" || p.status === "PREPARANDO");
-          const cor = !v
-            ? "bg-emerald-500 text-white hover:bg-emerald-600"
-            : prontos > 0
-              ? "animate-pulse bg-sky-500 text-white ring-4 ring-sky-400/40"
-              : "bg-amber-400 text-amber-950 hover:bg-amber-300";
-          return (
-            <li key={n}>
-              <button
-                onClick={() => tocar(n)}
-                className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-xl px-1 shadow-sm transition active:scale-95 ${cor}`}
-                aria-label={
-                  varias
-                    ? `Mesa ${n}, ${lista.length} comandas`
-                    : v
-                      ? `Mesa ${n}, ocupada${v.clienteNome ? ` por ${v.clienteNome}` : ""}`
-                      : `Mesa ${n}, livre`
-                }
-              >
-                <span className={`leading-none font-black tabular-nums ${n.length > 3 ? "text-sm" : "text-2xl"}`}>{n}</span>
-                {varias ? (
-                  <>
-                    <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
-                      {lista.length} comandas
-                    </span>
-                    <span className="text-[10px] leading-tight font-semibold tabular-nums opacity-80">{brl(totalMesa)}</span>
-                  </>
-                ) : v && (
-                  <>
-                    <span className="mt-1 w-full truncate text-center text-[11px] leading-tight font-bold">
-                      {v.clienteNome ?? brl(totalVenda(v))}
-                    </span>
-                    {v.clienteNome && (
-                      <span className="text-[10px] leading-tight font-semibold tabular-nums opacity-80">
-                        {brl(totalVenda(v))}
-                      </span>
-                    )}
-                  </>
-                )}
-                {prontos > 0 && <BellRing className="absolute top-1 right-1 h-3.5 w-3.5" />}
-                {!prontos && naCozinha && <ChefHat className="absolute top-1 right-1 h-3.5 w-3.5 opacity-70" />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      {bistros.length > 0 && <h2 className="mx-4 mb-2 text-sm font-bold md:mx-6">Mesas</h2>}
+      {grade(numeros)}
+      {bistros.length > 0 && (
+        <>
+          <h2 className="mx-4 mt-5 mb-2 text-sm font-bold md:mx-6">Bistrôs</h2>
+          {grade(bistros)}
+        </>
+      )}
 
       {/* Garçom não vê as comandas sem mesa (fiado, consumo da loja etc.). */}
       {!ehGarcom && semMesa.length > 0 && (
@@ -305,13 +338,13 @@ function ListaMesas() {
       <Modal
         aberto={abrindo}
         aoFechar={() => setAbrindo(false)}
-        titulo={jaAbertas.length > 0 ? `Mesa ${mesa.trim()}` : mesa.trim() ? `Abrir mesa ${mesa.trim()}` : "Abrir mesa"}
+        titulo={jaAbertas.length > 0 ? rotuloMesa(mesaFinal) : mesaFinal ? `Abrir ${rotuloMesa(mesaFinal).toLowerCase()}` : "Abrir mesa"}
         rodape={
           <>
             <button className="btn-secundario" onClick={() => setAbrindo(false)}>
               Cancelar
             </button>
-            <button className="btn-primario" disabled={!mesa.trim() || faltaNome || salvando} onClick={abrir}>
+            <button className="btn-primario" disabled={!mesaFinal || faltaNome || salvando} onClick={abrir}>
               {jaAbertas.length > 0 ? "Abrir outra comanda" : "Abrir mesa"}
             </button>
           </>
@@ -363,7 +396,7 @@ function ListaMesas() {
       <Modal
         aberto={configurando}
         aoFechar={() => setConfigurando(false)}
-        titulo="Quantidade de mesas"
+        titulo="Quantidade de mesas e bistrôs"
         rodape={
           <>
             <button className="btn-secundario" onClick={() => setConfigurando(false)}>
@@ -375,6 +408,7 @@ function ListaMesas() {
           </>
         }
       >
+        <label className="mb-1.5 block text-xs font-bold text-texto-suave">Mesas</label>
         <input
           className="campo text-center text-2xl font-black"
           inputMode="numeric"
@@ -382,8 +416,17 @@ function ListaMesas() {
           onChange={(e) => setTotalDigitado(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && salvarTotal()}
         />
+        <label className="mt-3 mb-1.5 block text-xs font-bold text-texto-suave">Bistrôs</label>
+        <input
+          className="campo text-center text-2xl font-black"
+          inputMode="numeric"
+          aria-label="Bistrôs"
+          value={bistrosDigitado}
+          onChange={(e) => setBistrosDigitado(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && salvarTotal()}
+        />
         <p className="mt-2 text-xs text-texto-suave">
-          Quantos quadradinhos aparecem na grade (de 1 a 500). Vale pra este aparelho.
+          Quantos quadradinhos aparecem em cada grade (bistrôs: 0 esconde). Vale pra este aparelho.
         </p>
       </Modal>
     </>
@@ -517,7 +560,7 @@ function MesaAberta({ id }: { id: string }) {
   }
 
   // Quem já está na mesa de destino (agora a mesa pode ter várias comandas).
-  const destino = novaMesa.trim();
+  const destino = normalizarMesa(novaMesa);
   const noDestino = destino
     ? vendas.filter((v) => v.tipo === "COMANDA" && v.status === "ABERTA" && v.mesa === destino && v.id !== c.id)
     : [];
@@ -530,7 +573,7 @@ function MesaAberta({ id }: { id: string }) {
       // Pedidos ainda na cozinha passam a mostrar a mesa nova.
       for (const p of daMesa.filter(pedidoEmAndamento)) await salvarPedido({ ...p, mesa: destino });
       setTrocandoMesa(false);
-      setAviso(`Comanda passou pra mesa ${destino}`);
+      setAviso(`Comanda passou pra ${rotuloMesa(destino).toLowerCase()}`);
       setTimeout(() => setAviso(""), 3000);
     } finally {
       setMovendo(false);
@@ -857,19 +900,18 @@ function MesaAberta({ id }: { id: string }) {
               Cancelar
             </button>
             <button className="btn-primario" disabled={!destino || destino === c.mesa || movendo} onClick={trocarMesa}>
-              {movendo ? "Trocando…" : destino ? `Passar pra mesa ${destino}` : "Trocar"}
+              {movendo ? "Trocando…" : destino ? `Passar pra ${rotuloMesa(destino).toLowerCase()}` : "Trocar"}
             </button>
           </>
         }
       >
         <label className="mb-1.5 block text-xs font-bold text-texto-suave" htmlFor="nova-mesa">
-          Pra qual mesa?
+          Pra qual mesa? (bistrô: B1, B2…)
         </label>
         <input
           id="nova-mesa"
           className="campo text-center text-2xl font-black"
-          inputMode="numeric"
-          placeholder="Ex.: 12"
+          placeholder="Ex.: 12 ou B3"
           value={novaMesa}
           onChange={(e) => setNovaMesa(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && trocarMesa()}
@@ -879,7 +921,7 @@ function MesaAberta({ id }: { id: string }) {
         </p>
         {noDestino.length > 0 && (
           <p className="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400">
-            A mesa {destino} já tem comanda ({noDestino.map((v) => v.clienteNome ?? numeroVenda(v.numero)).join(", ")}). Esta vai
+            {rotuloMesa(destino)} já tem comanda ({noDestino.map((v) => v.clienteNome ?? numeroVenda(v.numero)).join(", ")}). Esta vai
             pra lá como uma comanda separada.
           </p>
         )}

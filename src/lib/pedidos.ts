@@ -16,10 +16,22 @@ export const CLASSE_STATUS_PEDIDO: Record<PedidoStatus, string> = {
   CANCELADO: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
 };
 
+/** "5" vira "Mesa 5"; "Bistrô 3" (ou outro nome) fica como está. */
+export function rotuloMesa(mesa: string): string {
+  return /^\d/.test(mesa) ? `Mesa ${mesa}` : mesa;
+}
+
+/** "b3", "bistro 3" → "Bistrô 3"; o resto só sem espaços nas pontas. */
+export function normalizarMesa(texto: string): string {
+  const t = texto.trim();
+  const m = /^b(?:istr[oô])?\s*(\d+)$/i.exec(t);
+  return m ? `Bistrô ${Number(m[1])}` : t;
+}
+
 /** "Mesa 5 · João", "Mesa 5" ou só o nome do cliente (comanda antiga, sem mesa). */
 export function nomeComanda(v: Pick<Venda, "mesa" | "clienteNome">): string {
-  if (v.mesa && v.clienteNome) return `Mesa ${v.mesa} · ${v.clienteNome}`;
-  if (v.mesa) return `Mesa ${v.mesa}`;
+  if (v.mesa && v.clienteNome) return `${rotuloMesa(v.mesa)} · ${v.clienteNome}`;
+  if (v.mesa) return rotuloMesa(v.mesa);
   return v.clienteNome ?? "Sem nome";
 }
 

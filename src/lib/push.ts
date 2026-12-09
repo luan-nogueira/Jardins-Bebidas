@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { firebaseConfigurado, getDb, getFirebaseAuth } from "./firebase";
 import { VAPID_PUBLICA } from "./pushChave";
-import { itensAtivos } from "./pedidos";
+import { itensAtivos, rotuloMesa } from "./pedidos";
 import type { Pedido } from "./types";
 
 /*
@@ -71,7 +71,7 @@ export async function avisarPedidoPronto(pedido: Pedido, garcomDaMesa?: string) 
   const inscricoes = snap.docs.map((d) => ({ id: d.id, ...(d.data() as { endpoint: string; keys: object }) }));
   if (inscricoes.length === 0) return;
 
-  const nomeMesa = pedido.mesa ? `Mesa ${pedido.mesa}` : (pedido.clienteNome ?? "Comanda");
+  const nomeMesa = pedido.mesa ? rotuloMesa(pedido.mesa) : (pedido.clienteNome ?? "Comanda");
   const resposta = await fetch("/api/push", {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${await usuario.getIdToken()}` },

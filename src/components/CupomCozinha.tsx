@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { imprimirCupom } from "@/lib/imprimirCupom";
 import { numeroVenda } from "@/lib/vendas";
+import { rotuloMesa } from "@/lib/pedidos";
 import type { Pedido, PedidoItem } from "@/lib/types";
 import { useNomePessoa } from "@/components/Pedidos";
 
@@ -57,7 +58,7 @@ function CupomUnico({ cupom }: { cupom: Cupom }) {
       </p>
       <p style={{ fontSize: "8pt", overflow: "hidden", whiteSpace: "nowrap" }}>{LINHA}</p>
       <p style={{ textAlign: "center", fontSize: "26pt", fontWeight: 900, lineHeight: 1.1 }}>
-        {p.mesa ? `MESA ${p.mesa}` : (p.clienteNome ?? "BALCÃO").toUpperCase()}
+        {p.mesa ? rotuloMesa(p.mesa).toUpperCase() : (p.clienteNome ?? "BALCÃO").toUpperCase()}
       </p>
       {p.mesa && p.clienteNome && (
         <p style={{ textAlign: "center", fontSize: "11pt", fontWeight: 700 }}>{p.clienteNome}</p>

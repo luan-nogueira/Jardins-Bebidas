@@ -27,7 +27,7 @@ import { dataBR, horaBR, hojeISO } from "@/lib/format";
 import { diaLocal, numeroVenda } from "@/lib/vendas";
 import { ROTULO_STATUS_PEDIDO, comStatus, itensAtivos, minutosDesde, nivelEspera } from "@/lib/pedidos";
 import { ROTULO_SETOR, type Pedido, type PedidoStatus, type SetorPedido } from "@/lib/types";
-import { setorDe } from "@/lib/pedidos";
+import { rotuloMesa, setorDe } from "@/lib/pedidos";
 
 export default function CozinhaPage() {
   return (
@@ -145,7 +145,7 @@ const CHAVE_SETOR = "jardins-cozinha-setor";
 const DURACAO_ALERTA = 6000;
 
 function nomeDoPedido(p: Pedido) {
-  return p.mesa ? `Mesa ${p.mesa}` : (p.clienteNome ?? "Balcão");
+  return p.mesa ? rotuloMesa(p.mesa) : (p.clienteNome ?? "Balcão");
 }
 
 function Painel() {
@@ -708,7 +708,7 @@ function Historico() {
               <li key={p.id} className="card p-4">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <p className="font-bold">
-                    {p.mesa ? `Mesa ${p.mesa}` : (p.clienteNome ?? "—")} · {numeroVenda(p.comandaNumero)} · pedido {p.sequencia}
+                    {p.mesa ? rotuloMesa(p.mesa) : (p.clienteNome ?? "—")} · {numeroVenda(p.comandaNumero)} · pedido {p.sequencia}
                   </p>
                   <ChipPedido status={p.status} setor={p.setor} />
                   <span className="ml-auto text-xs text-texto-suave tabular-nums">
@@ -771,7 +771,7 @@ function Historico() {
             <>
               O pedido {apagando.sequencia} da{" "}
               <strong className="text-texto">
-                {apagando.mesa ? `Mesa ${apagando.mesa}` : (apagando.clienteNome ?? "comanda")}
+                {apagando.mesa ? rotuloMesa(apagando.mesa) : (apagando.clienteNome ?? "comanda")}
               </strong>{" "}
               ({numeroVenda(apagando.comandaNumero)}) some da cozinha e do histórico.
             </>

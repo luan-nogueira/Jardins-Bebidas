@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { BellRing, X } from "lucide-react";
 import { useDados } from "@/lib/store";
 import { useQuemSou } from "@/components/Pedidos";
-import { itensAtivos } from "@/lib/pedidos";
+import { itensAtivos, rotuloMesa } from "@/lib/pedidos";
 import { inscreverPush } from "@/lib/push";
 import type { Pedido } from "@/lib/types";
 
@@ -44,7 +44,7 @@ function plim(ctx: AudioContext) {
 }
 
 function nomeMesa(p: Pedido) {
-  return p.mesa ? `Mesa ${p.mesa}` : (p.clienteNome ?? "Comanda");
+  return p.mesa ? rotuloMesa(p.mesa) : (p.clienteNome ?? "Comanda");
 }
 
 export function AvisoPedidoPronto() {

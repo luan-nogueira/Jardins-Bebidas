@@ -9,7 +9,7 @@ import { useAgora, useNomePessoa } from "@/components/Pedidos";
 import { useDados } from "@/lib/store";
 import { brl } from "@/lib/format";
 import { diaMovimento, hojeMovimento, numeroVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
-import { minutosDesde } from "@/lib/pedidos";
+import { minutosDesde, rotuloMesa } from "@/lib/pedidos";
 import type { Venda } from "@/lib/types";
 
 /**
@@ -112,7 +112,7 @@ function Salao() {
         <Metrica
           rotulo="Mesa mais antiga"
           valor={abertas[0] ? `${minutosDesde(abertas[0].abertaEm, agora)} min` : "—"}
-          detalhe={abertas[0] ? (abertas[0].mesa ? `Mesa ${abertas[0].mesa}` : abertas[0].clienteNome) : "nenhuma aberta"}
+          detalhe={abertas[0] ? (abertas[0].mesa ? rotuloMesa(abertas[0].mesa) : abertas[0].clienteNome) : "nenhuma aberta"}
         />
       </div>
 
@@ -140,7 +140,7 @@ function Salao() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
-                          {v.clienteNome ?? (v.mesa ? `Mesa ${v.mesa}` : "Sem nome")}
+                          {v.clienteNome ?? (v.mesa ? rotuloMesa(v.mesa) : "Sem nome")}
                         </span>
                         <span className="block text-xs text-texto-suave">
                           {numeroVenda(v.numero)} · {nomePessoa(v.garcom) || "—"} · {unidadesVenda(v)} itens · há{" "}
