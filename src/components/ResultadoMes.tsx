@@ -37,14 +37,13 @@ export function ResultadoMes({ resultado: r }: { resultado: ReturnType<typeof re
       <div className="mt-1 divide-y divide-borda">
         <div>
           {linha(r.porPlanilha ? "Entrou" : "Venda bruta", base, "")}
+          {!r.porPlanilha && r.devolvido > 0 && linha("Devoluções de clientes", r.devolvido, "−")}
           {r.bafo > 0 && (
-            <>
-              <button type="button" className="block w-full text-left" onClick={() => setVerBafo(true)}>
-                {linha("Bafo (de terceiro, repassado) · ver vendas", r.bafo, "−")}
-              </button>
-              {linha("Venda da loja", r.vendaLoja, "=", true)}
-            </>
+            <button type="button" className="block w-full text-left" onClick={() => setVerBafo(true)}>
+              {linha("Bafo (de terceiro, repassado) · ver vendas", r.bafo, "−")}
+            </button>
           )}
+          {(r.bafo > 0 || (!r.porPlanilha && r.devolvido > 0)) && linha("Venda da loja", r.vendaLoja, "=", true)}
           {r.porPlanilha
             ? linha("Reposição (fornecedores, carne, carvão, gelo)", r.reposicao, "−")
             : linha("Custo dos produtos vendidos", r.custo, "−")}

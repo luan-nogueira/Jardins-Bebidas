@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui";
 import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/components/Vendas";
-import { ArrowLeftRight, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Pencil, Trash2, Undo2 } from "lucide-react";
+import { ModalDevolucao } from "@/components/Devolucao";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useAuth } from "@/lib/auth";
 import { useDados } from "@/lib/store";
@@ -57,8 +58,11 @@ export function DetalheVenda({
   /** Itens sendo editados (null = fora da edição). */
   const [rascunho, setRascunho] = useState<VendaItem[] | null>(null);
   const [aviso, setAviso] = useState("");
+  const [devolvendo, setDevolvendo] = useState(false);
   // Mexer numa venda já fechada é como cancelar: precisa da permissão de excluir.
-  const podeEditar = !cancelada && (venda.status === "ABERTA" || permissoes.excluir);
+  // Com devolução registrada, a venda fica travada (cancelar/editar devolveria o estoque de novo).
+  const temDevolucao = (venda.devolucoes ?? []).length > 0;
+  const podeEditar = !cancelada && !temDevolucao && (venda.status === "ABERTA" || permissoes.excluir);
 
   const total = totalVenda(venda);
   const saldo = saldoVenda(venda);
@@ -73,7 +77,7 @@ export function DetalheVenda({
         rodape={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              {permissoes.excluir && (
+              {permissoes.excluir && !temDevolucao && (
                 <button className="btn-secundario text-red-600 dark:text-red-400" onClick={() => setCancelando(true)}>
                   <Trash2 className="h-4 w-4" />
                   {cancelada ? "Excluir de vez" : venda.tipo === "COMANDA" ? "Cancelar comanda" : "Cancelar venda"}
@@ -83,6 +87,12 @@ export function DetalheVenda({
                 <button className="btn-secundario" onClick={() => setRascunho(venda.itens.map((i) => ({ ...i })))}>
                   <Pencil className="h-4 w-4" />
                   Editar itens
+                </button>
+              )}
+              {venda.status === "FINALIZADA" && permissoes.excluir && (
+                <button className="btn-secundario" onClick={() => setDevolvendo(true)}>
+                  <Undo2 className="h-4 w-4" />
+                  Devolver itens
                 </button>
               )}
             </div>
@@ -169,6 +179,9 @@ export function DetalheVenda({
                 )}
               </div>
             ))}
+            {(venda.creditoUsado ?? 0) > 0 && (
+              <Linha rotulo="Crédito do cliente" valor={brl(venda.creditoUsado ?? 0)} suave />
+            )}
             {venda.status !== "CANCELADA" && venda.pagamentos.length > 0 && (
               <Linha rotulo="Pago" valor={brl(pagoVenda(venda))} />
             )}
@@ -176,8 +189,36 @@ export function DetalheVenda({
               <Linha rotulo="Falta receber" valor={brl(saldo)} forte destaque />
             )}
           </div>
+
+          {(venda.devolucoes ?? []).length > 0 && (
+            <div className="rounded-xl border border-borda px-3 py-2 text-xs">
+              <p className="mb-1 font-bold">Devoluções</p>
+              {(venda.devolucoes ?? []).map((dv) => (
+                <p key={dv.id} className="text-texto-suave">
+                  {dataHoraBR(dv.em)} · {dv.itens.map((i) => `${i.qtd}x ${i.nome}`).join(", ")} ·{" "}
+                  <strong className="text-texto">{brl(dv.valor)}</strong>{" "}
+                  {dv.destino === "CREDITO_LOJA"
+                    ? `em crédito pra ${dv.clienteNome ?? "cliente"}`
+                    : `devolvido em ${ROTULO_FORMA[dv.destino]}`}{" "}
+                  · {dv.por}
+                </p>
+              ))}
+              <p className="mt-1 text-[11px] text-texto-suave">Venda com devolução não pode ser editada nem cancelada.</p>
+            </div>
+          )}
         </div>
       </Modal>
+
+      {devolvendo && (
+        <ModalDevolucao
+          venda={vendaPorId(venda.id) ?? venda}
+          aoFechar={() => setDevolvendo(false)}
+          aoConcluir={(texto) => {
+            setDevolvendo(false);
+            setAviso(texto);
+          }}
+        />
+      )}
 
       <EditarItens
         venda={venda}
@@ -249,6 +290,7 @@ export function DetalheVenda({
         titulo={`Receber de ${venda.clienteNome ?? "cliente"}`}
         aPagar={saldo}
         permitePrazo
+        clienteId={venda.clienteId}
         textoConfirmar="Registrar recebimento"
         aoFechar={() => setRecebendo(false)}
         aoConfirmar={async (r) => {

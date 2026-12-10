@@ -27,8 +27,25 @@ export function totalVenda(v: Pick<Venda, "itens" | "desconto" | "acrescimo">): 
   return Math.max(0, subtotalItens(v.itens) - (v.desconto || 0)) + (v.acrescimo || 0);
 }
 
-export function pagoVenda(v: Pick<Venda, "pagamentos">): number {
-  return v.pagamentos.reduce((s, p) => s + p.valor, 0);
+/** Pago: pagamentos + o que saiu do crédito do cliente. */
+export function pagoVenda(v: Pick<Venda, "pagamentos" | "creditoUsado">): number {
+  return v.pagamentos.reduce((s, p) => s + p.valor, 0) + (v.creditoUsado || 0);
+}
+
+/** Quanto de cada item ainda pode ser devolvido (vendido − já devolvido). */
+export function restanteParaDevolver(v: Venda): number[] {
+  return v.itens.map((item, idx) => {
+    let ja = 0;
+    for (const d of v.devolucoes ?? [])
+      for (const di of d.itens)
+        if (di.produtoId === item.produtoId && di.precoUn === item.precoUn && (di.fator ?? 1) === (item.fator ?? 1)) ja += di.qtd;
+    // Mesmo produto e preço em duas linhas: a devolução abate da primeira.
+    const antes = v.itens
+      .slice(0, idx)
+      .filter((x) => x.produtoId === item.produtoId && x.precoUn === item.precoUn && (x.fator ?? 1) === (item.fator ?? 1))
+      .reduce((s, x) => s + x.qtd, 0);
+    return Math.max(0, item.qtd - Math.max(0, ja - antes));
+  });
 }
 
 /** O que falta receber. Negativo = troco/pagou a mais. */

@@ -255,6 +255,7 @@ function VerComanda() {
         aPagar={Math.max(0, saldoVenda(vendaPorId(c.id) ?? c))}
         // Mesa sem cliente cadastrado não tem de quem cobrar depois.
         permitePrazo={!!c.clienteId}
+        clienteId={c.clienteId}
         textoConfirmar="Finalizar"
         aoFechar={() => setFechando(false)}
         aoConfirmar={async (r) => {

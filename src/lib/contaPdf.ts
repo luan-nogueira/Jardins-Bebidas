@@ -96,6 +96,7 @@ export async function gerarContaPdf(v: Venda): Promise<File> {
   if (v.desconto > 0) par("Desconto", `- ${brl(v.desconto)}`);
   if ((v.acrescimo ?? 0) > 0) par("Acréscimo", `+ ${brl(v.acrescimo ?? 0)}`);
   par("TOTAL", brl(totalVenda(v)), true);
+  if ((v.creditoUsado ?? 0) > 0) par("Crédito do cliente", brl(v.creditoUsado ?? 0));
   for (const p of v.pagamentos) par(`${p.obs ? `${p.obs} - ` : ""}${ROTULO_FORMA[p.forma]}`, brl(p.valor));
   const falta = Math.max(0, saldoVenda(v));
   if (falta > 0.005) {

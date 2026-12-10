@@ -72,6 +72,8 @@ export interface Cliente {
   referencia?: string;
   cidade?: string;
   obs?: string;
+  /** Crédito pra consumir na loja (devolução sem dinheiro de volta), em R$. */
+  credito?: number;
   ativo: boolean;
   criadoEm: string;
 }
@@ -153,6 +155,10 @@ export interface Venda {
   operador?: string;
   /** Comanda externa: os produtos novos entram no preço de retirada. */
   retirada?: boolean;
+  /** Parte paga com o crédito do cliente (não é dinheiro entrando: já entrou na venda devolvida). */
+  creditoUsado?: number;
+  /** Devoluções feitas depois (outro dia): a venda fica como estava, isto é só o registro. */
+  devolucoes?: Devolucao[];
   /** Mesa (comanda de restaurante, lançada pelo garçom). Com mesa, o cliente é opcional. */
   mesa?: string;
   /** Nome de quem abriu a mesa no celular do garçom. */
@@ -162,6 +168,27 @@ export interface Venda {
   finalizadaEm?: string;
   canceladaEm?: string;
   atualizadoEm: string;
+}
+
+/** Para onde foi o valor devolvido: uma forma (dinheiro de volta) ou crédito na loja. */
+export type DestinoDevolucao = FormaPagamento | "CREDITO_LOJA";
+
+/**
+ * Devolução de itens de uma venda já fechada, registrada no dia em que
+ * acontece: os itens voltam ao estoque hoje e o valor sai hoje (gasto
+ * "Devolução a cliente") ou vira crédito do cliente.
+ */
+export interface Devolucao {
+  id: string;
+  em: string;
+  por: string;
+  itens: VendaItem[];
+  valor: number;
+  destino: DestinoDevolucao;
+  clienteId?: string;
+  clienteNome?: string;
+  /** Gasto criado (dinheiro/Pix/cartão de volta). */
+  gastoId?: string;
 }
 
 /* ---------------------------------------------------------------------------

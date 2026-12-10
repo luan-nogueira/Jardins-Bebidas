@@ -932,6 +932,7 @@ function MesaAberta({ id }: { id: string }) {
         titulo={`Fechar conta · ${nomeComanda(c)}`}
         aPagar={Math.max(0, saldoVenda(vendaPorId(c.id) ?? c))}
         permitePrazo={!!c.clienteId}
+        clienteId={c.clienteId}
         textoConfirmar="Fechar conta"
         aoFechar={() => setFechando(false)}
         aoConfirmar={async (r) => {

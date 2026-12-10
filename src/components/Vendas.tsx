@@ -788,6 +788,8 @@ export interface ResultadoPagamento {
   desconto?: number;
   /** Acréscimo dado agora (R$), somado ao da venda. */
   acrescimo?: number;
+  /** Parte paga com o crédito do cliente. */
+  creditoUsado?: number;
 }
 
 export function ModalPagamento({
@@ -797,10 +799,13 @@ export function ModalPagamento({
   permitePrazo,
   textoConfirmar = "Confirmar",
   extra,
+  clienteId,
   aoFechar,
   aoConfirmar,
 }: {
   extra?: React.ReactNode;
+  /** Cliente da venda: se tiver crédito na loja, dá pra usar no pagamento. */
+  clienteId?: string;
   aberto: boolean;
   titulo?: string;
   /** Quanto falta pagar agora. */
@@ -818,6 +823,7 @@ export function ModalPagamento({
           permitePrazo={permitePrazo}
           textoConfirmar={textoConfirmar}
           extra={extra}
+          clienteId={clienteId}
           aoCancelar={aoFechar}
           aoConfirmar={aoConfirmar}
         />
@@ -831,10 +837,12 @@ function FormPagamento({
   permitePrazo,
   textoConfirmar,
   extra,
+  clienteId,
   aoCancelar,
   aoConfirmar,
 }: {
   extra?: React.ReactNode;
+  clienteId?: string;
   aPagar: number;
   permitePrazo: boolean;
   textoConfirmar: string;
@@ -862,21 +870,36 @@ function FormPagamento({
     return Math.round((porcento ? (cheio * n) / 100 : n) * 100) / 100;
   };
   const valorAcrescimo = calcAcrescimo(acrescimo, acrPorcento);
-  const aPagar = Math.round((cheio - valorDesconto + valorAcrescimo) * 100) / 100;
+  const totalAPagar = Math.round((cheio - valorDesconto + valorAcrescimo) * 100) / 100;
 
-  /** Com uma forma só, o valor dela acompanha o desconto e o acréscimo. */
+  // Crédito do cliente (devolução): abate do que falta pagar.
+  const { clientePorId } = useDados();
+  const credito = Math.max(0, (clienteId && clientePorId(clienteId)?.credito) || 0);
+  const [usarCredito, setUsarCredito] = useState(false);
+  const creditoUsado = usarCredito ? Math.round(Math.min(credito, totalAPagar) * 100) / 100 : 0;
+  const aPagar = Math.round((totalAPagar - creditoUsado) * 100) / 100;
+  const usoCredito = (usar: boolean, total: number) => (usar ? Math.min(credito, total) : 0);
+
+  /** Com uma forma só, o valor dela acompanha o desconto, o acréscimo e o crédito. */
   function ajustarLinha(devido: number) {
-    setLinhas((ls) => (ls.length === 1 ? [{ ...ls[0], valor: devido.toFixed(2).replace(".", ",") }] : ls));
+    const v = Math.max(0, devido);
+    setLinhas((ls) => (ls.length === 1 ? [{ ...ls[0], valor: v.toFixed(2).replace(".", ",") }] : ls));
   }
   function mudarDesconto(texto: string, porcento: boolean) {
     setDesconto(texto);
     setEmPorcento(porcento);
-    ajustarLinha(cheio - calcDesconto(texto, porcento) + valorAcrescimo);
+    const t = cheio - calcDesconto(texto, porcento) + valorAcrescimo;
+    ajustarLinha(t - usoCredito(usarCredito, t));
   }
   function mudarAcrescimo(texto: string, porcento: boolean) {
     setAcrescimo(texto);
     setAcrPorcento(porcento);
-    ajustarLinha(cheio - valorDesconto + calcAcrescimo(texto, porcento));
+    const t = cheio - valorDesconto + calcAcrescimo(texto, porcento);
+    ajustarLinha(t - usoCredito(usarCredito, t));
+  }
+  function mudarUsoCredito(usar: boolean) {
+    setUsarCredito(usar);
+    ajustarLinha(totalAPagar - usoCredito(usar, totalAPagar));
   }
 
   const informado = linhas.reduce((s, l) => s + paraNumero(l.valor), 0);
@@ -915,6 +938,7 @@ function FormPagamento({
         vencimento: falta > 0.005 && aPrazo ? vencimento : undefined,
         desconto: valorDesconto || undefined,
         acrescimo: valorAcrescimo || undefined,
+        creditoUsado: creditoUsado || undefined,
       });
     } finally {
       setSalvando(false);
@@ -983,18 +1007,32 @@ function FormPagamento({
       <div className="card flex items-center justify-between border-acento/40 bg-acento/5 px-4 py-3">
         <span className="text-sm font-semibold text-texto-suave">
           A pagar
-          {(valorDesconto > 0 || valorAcrescimo > 0) && (
+          {(valorDesconto > 0 || valorAcrescimo > 0 || creditoUsado > 0) && (
             <span className="block text-xs font-normal">
               de {brl(cheio)}
               {valorDesconto > 0 && ` − ${brl(valorDesconto)}`}
               {valorDesconto > 0 && emPorcento && ` (${desconto.replace(".", ",")}%)`}
               {valorAcrescimo > 0 && ` + ${brl(valorAcrescimo)}`}
               {valorAcrescimo > 0 && acrPorcento && ` (${acrescimo.replace(".", ",")}%)`}
+              {creditoUsado > 0 && ` − ${brl(creditoUsado)} de crédito`}
             </span>
           )}
         </span>
         <span className="text-2xl font-black text-acento tabular-nums">{brl(aPagar)}</span>
       </div>
+
+      {credito > 0.005 && (
+        <label className="flex items-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          <input
+            type="checkbox"
+            checked={usarCredito}
+            onChange={(e) => mudarUsoCredito(e.target.checked)}
+            className="h-4 w-4 accent-emerald-600"
+          />
+          Usar crédito do cliente ({brl(credito)})
+          {usarCredito && <span className="ml-auto tabular-nums">− {brl(creditoUsado)}</span>}
+        </label>
+      )}
 
       <div className="space-y-3">
         {linhas.map((l, i) => (
@@ -1126,11 +1164,13 @@ export function useAcoesVenda() {
       desconto: venda.desconto + (r.desconto ?? 0),
       acrescimo: (venda.acrescimo ?? 0) + (r.acrescimo ?? 0) || undefined,
       pagamentos: [...venda.pagamentos, ...r.pagamentos],
+      ...(r.creditoUsado && { creditoUsado: Math.round(((venda.creditoUsado ?? 0) + r.creditoUsado) * 100) / 100 }),
       vencimento: r.vencimento,
       finalizadaEm: agora,
       atualizadoEm: agora,
     };
     await d.salvarVenda(final);
+    if (r.creditoUsado && venda.clienteId) await d.somarCredito(venda.clienteId, -r.creditoUsado);
     await baixarEstoqueVenda(final, d);
     return final;
   }
@@ -1142,9 +1182,11 @@ export function useAcoesVenda() {
       desconto: venda.desconto + (r.desconto ?? 0),
       acrescimo: (venda.acrescimo ?? 0) + (r.acrescimo ?? 0) || undefined,
       pagamentos: [...venda.pagamentos, ...r.pagamentos],
+      ...(r.creditoUsado && { creditoUsado: Math.round(((venda.creditoUsado ?? 0) + r.creditoUsado) * 100) / 100 }),
       vencimento: r.vencimento ?? venda.vencimento,
       atualizadoEm: new Date().toISOString(),
     });
+    if (r.creditoUsado && venda.clienteId) await d.somarCredito(venda.clienteId, -r.creditoUsado);
   }
 
   /** Cancela: se já estava finalizada, devolve os itens ao estoque. */
@@ -1154,6 +1196,8 @@ export function useAcoesVenda() {
     }
     const agora = new Date().toISOString();
     await d.salvarVenda({ ...venda, status: "CANCELADA", canceladaEm: agora, atualizadoEm: agora });
+    // Pagou com crédito: o crédito volta pro cliente.
+    if (venda.creditoUsado && venda.clienteId) await d.somarCredito(venda.clienteId, venda.creditoUsado);
     // Pedidos da comanda que ainda não saíram pra mesa somem da cozinha
     // (e aparecem em "Cancelados — não preparar").
     const motivo = "Comanda cancelada";

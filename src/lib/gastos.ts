@@ -15,6 +15,7 @@ import {
   Snowflake,
   Sparkles,
   Truck,
+  Undo2,
   Users,
   Wifi,
   Wrench,
@@ -72,7 +73,14 @@ export const CATEGORIAS_GASTO: { nome: string; Icone: LucideIcon; grupo: GrupoDe
   { nome: "Retirada de sócio", Icone: HandCoins, grupo: "FORA" },
   /** Repasse do Bafo: o churrasco é de outra pessoa, passa pelo caixa e é repassado inteiro. */
   { nome: "Bafo (repasse)", Icone: Flame, grupo: "FORA" },
+  /**
+   * Dinheiro devolvido ao cliente (devolução de itens de outro dia). Não é
+   * despesa: no resultado ela abate da venda (e o custo do item que voltou).
+   */
+  { nome: "Devolução a cliente", Icone: Undo2, grupo: "FORA" },
 ];
+
+export const CATEGORIA_DEVOLUCAO = "Devolução a cliente";
 
 export const CATEGORIA_FORNECEDOR = "Fornecedores";
 
@@ -193,6 +201,16 @@ export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, ven
     custo += custoVenda({ itens: v.itens.filter((i) => !ehItemBafo(i.nome)) });
     for (const i of v.itens) if (!ehItemBafo(i.nome) && i.produtoId !== "entrada-manual" && !(i.custoUn > 0)) semCusto += i.qtd * i.precoUn;
   }
+  // Devoluções feitas no mês (dinheiro de volta ou crédito): abatem da venda e do custo.
+  let devolvido = 0;
+  let custoDevolvido = 0;
+  for (const v of vendas)
+    for (const dv of v.devolucoes ?? []) {
+      if (!diaMovimento(dv.em).startsWith(mes)) continue;
+      devolvido += dv.valor;
+      custoDevolvido += custoVenda({ itens: dv.itens.filter((i) => !ehItemBafo(i.nome)) });
+    }
+  if (!porPlanilha) custo -= custoDevolvido;
   const soma: Record<GrupoDespesa, number> = { REPOSICAO: 0, FIXA: 0, FORA: 0 };
   let sangria = 0;
   let retirada = 0;
@@ -203,13 +221,13 @@ export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, ven
     if (g === "FORA") {
       if (s.categoria === "Retirada de sócio") retirada += s.valor;
       else if (s.categoria === CATEGORIA_BAFO) bafoRepassado += s.valor;
-      else sangria += s.valor;
+      else if (s.categoria !== CATEGORIA_DEVOLUCAO) sangria += s.valor;
     }
   }
   // Nas planilhas o Bafo vem misturado no total do dia: aí o repasse é a melhor
   // medida do que ele vendeu. Com venda no sistema, usa o maior dos dois.
   const bafo = porPlanilha ? Math.max(bafoVendido, bafoRepassado) : bafoVendido;
-  const vendaLoja = (porPlanilha ? entrou : vendaBruta) - bafo;
+  const vendaLoja = (porPlanilha ? entrou : vendaBruta - devolvido) - bafo;
   const lucroBruto = porPlanilha ? vendaLoja - soma.REPOSICAO : vendaLoja - custo;
   return {
     porPlanilha,
@@ -222,6 +240,7 @@ export function resultadoDoMes(entrou: number, saidas: Saida[], mes: string, ven
     bafoRepassado,
     bafoDias: bafoPorDia(mes, vendas),
     vendaLoja,
+    devolvido,
     reposicao: soma.REPOSICAO,
     fixas: soma.FIXA,
     sangria,

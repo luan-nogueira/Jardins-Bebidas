@@ -50,6 +50,8 @@ interface Dados {
   atualizarProduto: (produtoId: string, campos: Partial<Produto>) => Promise<void>;
   removerProduto: (id: string) => Promise<void>;
   salvarCliente: (c: Cliente) => Promise<void>;
+  /** Soma (ou tira) do crédito do cliente direto no banco. */
+  somarCredito: (clienteId: string, delta: number) => Promise<void>;
   removerCliente: (id: string) => Promise<void>;
   salvarFornecedor: (f: Fornecedor) => Promise<void>;
   removerFornecedor: (id: string) => Promise<void>;
@@ -278,6 +280,8 @@ const ACOES = {
     ),
   removerProduto: removerDe("produtos"),
   salvarCliente: salvarEm<Cliente>("clientes"),
+  somarCredito: (clienteId: string, delta: number) =>
+    comAviso(colecao<Cliente>("clientes").somar(clienteId, "credito", Math.round(delta * 100) / 100)),
   removerCliente: removerDe("clientes"),
   salvarFornecedor: salvarEm<Fornecedor>("fornecedores"),
   removerFornecedor: removerDe("fornecedores"),

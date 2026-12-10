@@ -108,9 +108,10 @@ function CupomUnico({ venda: v }: { venda: Venda }) {
       {v.desconto > 0 && <Linha esq="Desconto" dir={`-${fmt(v.desconto)}`} />}
       {(v.acrescimo ?? 0) > 0 && <Linha esq="Acréscimo" dir={`+${fmt(v.acrescimo ?? 0)}`} />}
       <Linha esq="TOTAL R$" dir={fmt(total)} forte grande />
-      {v.pagamentos.length > 0 && (
+      {(v.pagamentos.length > 0 || (v.creditoUsado ?? 0) > 0) && (
         <>
           {sep}
+          {(v.creditoUsado ?? 0) > 0 && <Linha esq="Crédito do cliente" dir={fmt(v.creditoUsado ?? 0)} />}
           {v.pagamentos.map((p) => (
             <Linha key={p.id} esq={`${p.obs ? `${p.obs} - ` : ""}${ROTULO_FORMA[p.forma]}`} dir={fmt(p.valor)} />
           ))}

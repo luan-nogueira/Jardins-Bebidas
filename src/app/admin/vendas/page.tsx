@@ -363,6 +363,7 @@ function VendasInterno() {
         aPagar={total}
         permitePrazo={false}
         textoConfirmar="Finalizar venda"
+        clienteId={cliente?.id}
         extra={
           <label className="flex items-center gap-2 rounded-xl border border-borda px-3 py-2.5 text-sm font-semibold">
             <input

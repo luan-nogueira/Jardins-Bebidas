@@ -142,6 +142,8 @@ function ClientesPageInterno() {
         referencia: form.referencia?.trim() || undefined,
         nome,
         id,
+        // O formulário não tem o crédito: mantém o que está no banco.
+        credito: clientes.find((c) => c.id === id)?.credito || undefined,
         criadoEm: editando?.criadoEm ?? new Date().toISOString(),
       });
       if (editando) await sincronizarNomeNasVendas(id, nome);
@@ -168,6 +170,7 @@ function ClientesPageInterno() {
         referencia: destino.referencia || form.referencia || undefined,
         cidade: destino.cidade || form.cidade || undefined,
         obs: [destino.obs, form.obs].filter(Boolean).join(" · ") || undefined,
+        credito: Math.round(((destino.credito ?? 0) + (origem.credito ?? 0)) * 100) / 100 || undefined,
       });
       for (const v of vendas) {
         if (v.clienteId === origem.id || (v.clienteId === destino.id && v.clienteNome !== destino.nome)) {
@@ -258,6 +261,11 @@ function ClientesPageInterno() {
                     {!c.ativo && (
                       <span className="chip bg-superficie-2 text-texto-suave">
                         inativo
+                      </span>
+                    )}
+                    {(c.credito ?? 0) > 0.005 && (
+                      <span className="chip bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                        crédito {brl(c.credito ?? 0)}
                       </span>
                     )}
                   </div>
