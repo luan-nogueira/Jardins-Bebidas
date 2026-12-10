@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Printer, Search } from "lucide-react";
+import { FileDown, Printer, Search } from "lucide-react";
+import { baixarPdfVendas } from "@/lib/relatorioVendasPdf";
 import { Cabecalho } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
@@ -60,6 +61,7 @@ function Relatorios() {
   const [agrupar, setAgrupar] = useState<Agrupamento>("DIA");
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
+  const [gerandoPdf, setGerandoPdf] = useState(false);
 
   const doPeriodo = useMemo(() => noPeriodo(vendas, de, ate), [vendas, de, ate]);
   const geral = useMemo(() => resumir(doPeriodo), [doPeriodo]);
@@ -102,10 +104,29 @@ function Relatorios() {
           titulo="Relatórios de vendas"
           subtitulo="Sintético por dia, semana ou mês e os produtos mais vendidos"
           acao={
-            <button className="btn-secundario" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" />
-              Imprimir / PDF
-            </button>
+            <div className="flex gap-2">
+              <button
+                className="btn-primario"
+                disabled={gerandoPdf}
+                onClick={async () => {
+                  setGerandoPdf(true);
+                  try {
+                    await baixarPdfVendas({ de, ate, verCusto: custo, geral, linhas, formas, categorias, produtos });
+                  } catch {
+                    alert("Não consegui gerar o PDF. Tente de novo.");
+                  } finally {
+                    setGerandoPdf(false);
+                  }
+                }}
+              >
+                <FileDown className="h-4 w-4" />
+                {gerandoPdf ? "Gerando…" : "Baixar PDF"}
+              </button>
+              <button className="btn-secundario hidden md:inline-flex" onClick={() => window.print()}>
+                <Printer className="h-4 w-4" />
+                Imprimir
+              </button>
+            </div>
           }
         />
       </div>
