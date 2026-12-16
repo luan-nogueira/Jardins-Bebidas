@@ -733,7 +733,7 @@ export function ModalNovoMovimento({
       aoFechar={() => !salvando && aoFechar()}
       titulo={
         tipos.length === 1
-          ? { COMPRA: "Nova compra", AJUSTE: "Contar estoque", PERDA: "Registrar perda ou quebra", VENDA: "", ESTORNO: "" }[tipos[0]]
+          ? { COMPRA: "Nova compra", AJUSTE: "Contar estoque", PERDA: "Registrar perda ou quebra", VENDA: "", ESTORNO: "", CONSUMO: "" }[tipos[0]]
           : "Lançar no estoque"
       }
       rodape={
@@ -781,7 +781,7 @@ export function ModalNovoMovimento({
                     : "text-texto-suave hover:text-texto"
                 }`}
               >
-                {{ COMPRA: "Compra", AJUSTE: "Contagem", PERDA: "Perda", VENDA: "Venda", ESTORNO: "Estorno" }[t]}
+                {{ COMPRA: "Compra", AJUSTE: "Contagem", PERDA: "Perda", VENDA: "Venda", ESTORNO: "Estorno", CONSUMO: "Consumo" }[t]}
               </button>
             ))}
           </div>

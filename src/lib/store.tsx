@@ -371,6 +371,7 @@ export function DadosProvider({ children }: { children: React.ReactNode }) {
         { campo: "origem", igual: "COMPRA" },
         { campo: "origem", igual: "AJUSTE" },
         { campo: "origem", igual: "PERDA" },
+        { campo: "origem", igual: "CONSUMO" },
         { campo: "origem", igual: "ESTORNO" },
         { campo: "data", aPartirDe: somarDia(historicoDesde.movimentos, -1) },
       ]

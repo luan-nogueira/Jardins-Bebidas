@@ -259,7 +259,10 @@ const BOTAO_AVISTA: Partial<Record<FormaAVista, string>> = { DEBITO: "Débito", 
 export const rotuloBotaoAVista = (f: FormaAVista) => BOTAO_AVISTA[f] ?? ROTULO_AVISTA[f];
 
 export type EstoqueTipo = "ENTRADA" | "SAIDA" | "AJUSTE";
-export type EstoqueOrigem = "COMPRA" | "VENDA" | "ESTORNO" | "AJUSTE" | "PERDA";
+export type EstoqueOrigem = "COMPRA" | "VENDA" | "ESTORNO" | "AJUSTE" | "PERDA" | "CONSUMO";
+
+/** Saída sem venda: consumo da equipe ou cortesia pra cliente. */
+export type MotivoConsumo = "EQUIPE" | "CORTESIA";
 
 export interface EstoqueMovimento {
   id: string;
@@ -285,6 +288,11 @@ export interface EstoqueMovimento {
   nota?: string;
   /** Validade do lote comprado (YYYY-MM-DD). */
   validade?: string;
+  /** Consumo: quem consumiu (funcionário ou cliente da cortesia). */
+  consumidor?: string;
+  motivoConsumo?: MotivoConsumo;
+  /** Consumo: quem lançou. */
+  lancadoPor?: string;
   data: string;
   obs?: string;
   criadoEm: string;

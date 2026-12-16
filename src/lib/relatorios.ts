@@ -7,7 +7,8 @@ import {
   totalVenda,
   vendaConta,
 } from "./vendas";
-import type { EstoqueMovimento, Produto, Venda } from "./types";
+import { normalizar } from "./format";
+import type { EstoqueMovimento, MotivoConsumo, Produto, Venda } from "./types";
 
 export interface Resumo {
   vendas: number;
@@ -222,6 +223,8 @@ export interface MovimentoProduto {
   perdas: number;
   /** Contagens: positivo = sobrou, negativo = faltou. */
   ajustes: number;
+  /** Consumo da equipe e cortesias. */
+  consumo: number;
   /** Quanto gastou nas entradas do período. */
   valorComprado: number;
 }
@@ -239,7 +242,7 @@ export function entradasESaidas(movimentos: EstoqueMovimento[], de: string, ate:
     if (m.origem === "AJUSTE" && (m.obs ?? "").startsWith("Estoque inicial")) continue;
     const linha =
       mapa.get(m.produtoId) ??
-      { produtoId: m.produtoId, nome: m.produtoNome, entrou: 0, vendeu: 0, perdas: 0, ajustes: 0, valorComprado: 0 };
+      { produtoId: m.produtoId, nome: m.produtoNome, entrou: 0, vendeu: 0, perdas: 0, consumo: 0, ajustes: 0, valorComprado: 0 };
     const sinal = m.tipo === "SAIDA" ? -1 : 1;
     if (m.origem === "COMPRA") {
       linha.entrou += m.quantidadeUn;
@@ -247,6 +250,7 @@ export function entradasESaidas(movimentos: EstoqueMovimento[], de: string, ate:
     } else if (m.origem === "VENDA") linha.vendeu += m.quantidadeUn;
     else if (m.origem === "ESTORNO") linha.vendeu -= m.quantidadeUn;
     else if (m.origem === "PERDA") linha.perdas += m.quantidadeUn;
+    else if (m.origem === "CONSUMO") linha.consumo += m.quantidadeUn;
     else if (m.origem === "AJUSTE") linha.ajustes += sinal * m.quantidadeUn;
     mapa.set(m.produtoId, linha);
   }
@@ -287,6 +291,54 @@ export function perdasNoPeriodo(
       };
     })
     .sort((a, b) => b.data.localeCompare(a.data));
+}
+
+export interface ConsumoPessoa {
+  pessoa: string;
+  motivo: MotivoConsumo;
+  qtd: number;
+  custo: number;
+  venda: number;
+  itens: { nome: string; qtd: number }[];
+  lancamentos: { id: string; data: string; criadoEm: string; nome: string; qtd: number }[];
+}
+
+/**
+ * Consumo da equipe e cortesias do período, uma linha por pessoa (a ficha
+ * de cada funcionário), com o que consumiu e quanto isso custou.
+ */
+export function consumoNoPeriodo(
+  movimentos: EstoqueMovimento[],
+  de: string,
+  ate: string,
+  produtoPorId: (id: string) => Produto | undefined,
+): ConsumoPessoa[] {
+  const mapa = new Map<string, ConsumoPessoa>();
+  for (const m of movimentos) {
+    const d = m.data.slice(0, 10);
+    if (m.origem !== "CONSUMO" || d < de || d > ate) continue;
+    const pessoa = (m.consumidor ?? "").trim() || "Sem nome";
+    const motivo = m.motivoConsumo ?? "EQUIPE";
+    const chave = `${motivo}|${normalizar(pessoa)}`;
+    const p = produtoPorId(m.produtoId);
+    const linha =
+      mapa.get(chave) ?? { pessoa, motivo, qtd: 0, custo: 0, venda: 0, itens: [], lancamentos: [] };
+    linha.qtd += m.quantidadeUn;
+    linha.custo += m.quantidadeUn * (m.custoUn ?? p?.precoCusto ?? 0);
+    linha.venda += m.quantidadeUn * (p?.precoUn ?? 0);
+    const item = linha.itens.find((i) => i.nome === m.produtoNome);
+    if (item) item.qtd += m.quantidadeUn;
+    else linha.itens.push({ nome: m.produtoNome, qtd: m.quantidadeUn });
+    linha.lancamentos.push({ id: m.id, data: d, criadoEm: m.criadoEm, nome: m.produtoNome, qtd: m.quantidadeUn });
+    mapa.set(chave, linha);
+  }
+  for (const l of mapa.values()) {
+    l.itens.sort((a, b) => b.qtd - a.qtd || a.nome.localeCompare(b.nome, "pt-BR"));
+    l.lancamentos.sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+  }
+  return [...mapa.values()].sort(
+    (a, b) => a.motivo.localeCompare(b.motivo) || b.qtd - a.qtd || a.pessoa.localeCompare(b.pessoa, "pt-BR"),
+  );
 }
 
 export interface LinhaCliente {

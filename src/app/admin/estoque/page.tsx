@@ -18,6 +18,7 @@ import { numeroVenda, textoEstoque } from "@/lib/vendas";
 import { somarDias } from "@/lib/format";
 import Link from "next/link";
 import { ModalPlanilha } from "@/components/ModalPlanilha";
+import { ModalConsumo } from "@/components/ConsumoEquipe";
 import {
   AlertTriangle,
   ArrowDown,
@@ -30,6 +31,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Utensils,
 } from "lucide-react";
 import type {
   EstoqueMovimento,
@@ -43,6 +45,7 @@ const ROTULO_ORIGEM: Record<EstoqueOrigem, string> = {
   ESTORNO: "Estorno",
   AJUSTE: "Ajuste",
   PERDA: "Perda",
+  CONSUMO: "Consumo",
 };
 
 export default function EstoquePage() {
@@ -81,6 +84,8 @@ function EstoquePageInterno() {
   /** Produto aberto direto no Contar (botão da linha), sem precisar buscar. */
   const [contando, setContando] = useState<string | null>(null);
   const [planilhaAberta, setPlanilhaAberta] = useState(false);
+  const [consumoAberto, setConsumoAberto] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [limpandoOrfaos, setLimpandoOrfaos] = useState(false);
 
 
@@ -213,6 +218,10 @@ function EstoquePageInterno() {
             <button type="button" onClick={() => setLancando("PERDA")} className="btn-secundario text-sm">
               <PackageMinus className="h-4 w-4" />
               Perda / quebra
+            </button>
+            <button type="button" onClick={() => setConsumoAberto(true)} className="btn-secundario text-sm">
+              <Utensils className="h-4 w-4" />
+              Consumo da equipe
             </button>
             {/* A planilha também muda preço e mostra custo: só pra quem mexe em produtos. */}
             {permissoes.produtos && (
@@ -555,6 +564,23 @@ function EstoquePageInterno() {
         <ModalNovoMovimento aberto tipos={["AJUSTE"]} produtoInicial={contando} aoFechar={() => setContando(null)} />
       )}
       <ModalPlanilha aberto={planilhaAberta} aoFechar={() => setPlanilhaAberta(false)} />
+      {consumoAberto && (
+        <ModalConsumo
+          aoFechar={() => setConsumoAberto(false)}
+          aoConcluir={(t) => {
+            setAviso(t);
+            setTimeout(() => setAviso(""), 4000);
+          }}
+        />
+      )}
+      {aviso && (
+        <div
+          role="status"
+          className="animate-aparecer fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-xl"
+        >
+          {aviso}
+        </div>
+      )}
     </>
   );
 }

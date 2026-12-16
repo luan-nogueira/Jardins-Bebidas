@@ -11,10 +11,12 @@ import { useAuth } from "@/lib/auth";
 import { brl, dataBR, hojeISO, normalizar, num, somarDias } from "@/lib/format";
 import { hojeMovimento } from "@/lib/vendas";
 import { EMPRESA } from "@/lib/empresa";
+import { ROTULO_MOTIVO, useImprimirFicha } from "@/components/ConsumoEquipe";
 import {
   noPeriodo,
   entradasESaidas,
   perdasNoPeriodo,
+  consumoNoPeriodo,
   porCategoria,
   porCliente,
   porForma,
@@ -76,10 +78,11 @@ function Relatorios() {
       entrou: t.entrou + m.entrou,
       vendeu: t.vendeu + m.vendeu,
       perdas: t.perdas + m.perdas,
+      consumo: t.consumo + m.consumo,
       ajustes: t.ajustes + m.ajustes,
       valorComprado: t.valorComprado + m.valorComprado,
     }),
-    { entrou: 0, vendeu: 0, perdas: 0, ajustes: 0, valorComprado: 0 },
+    { entrou: 0, vendeu: 0, perdas: 0, consumo: 0, ajustes: 0, valorComprado: 0 },
   );
 
   const perdas = useMemo(
@@ -90,6 +93,26 @@ function Relatorios() {
     (t, p) => ({ qtd: t.qtd + p.qtd, custo: t.custo + p.custo, venda: t.venda + p.venda }),
     { qtd: 0, custo: 0, venda: 0 },
   );
+
+  const consumo = useMemo(
+    () => consumoNoPeriodo(movimentos, de, ate, produtoPorId),
+    [movimentos, de, ate, produtoPorId],
+  );
+  const totConsumo = consumo.reduce(
+    (t, c) => ({ qtd: t.qtd + c.qtd, custo: t.custo + c.custo }),
+    { qtd: 0, custo: 0 },
+  );
+  const { imprimir: imprimirFicha, area: areaFicha } = useImprimirFicha();
+  const periodoTexto = de === ate ? `Dia ${dataBR(de)}` : `Período: ${dataBR(de)} a ${dataBR(ate)}`;
+  function fichaDoPeriodo(c: (typeof consumo)[number]) {
+    return {
+      chave: `${c.motivo}-${c.pessoa}`,
+      motivo: c.motivo,
+      pessoa: c.pessoa,
+      linhas: c.lancamentos.map((l) => ({ nome: l.nome, qtd: l.qtd, data: dataBR(l.data).slice(0, 5) })),
+      rodape: periodoTexto,
+    };
+  }
 
   const produtosVisiveis = produtos.filter(
     (p) =>
@@ -269,7 +292,7 @@ function Relatorios() {
           <div className="border-b border-borda px-4 py-3">
             <h2 className="text-sm font-bold">Entradas e saídas de estoque</h2>
             <p className="text-xs text-texto-suave">
-              O que entrou por compra e o que saiu (venda, perda, contagem) de cada produto no período
+              O que entrou por compra e o que saiu (venda, perda, consumo da equipe, contagem) de cada produto no período
               {custo && totEstoque.valorComprado > 0 && ` · comprado: ${brl(totEstoque.valorComprado)}`}
             </p>
           </div>
@@ -281,6 +304,7 @@ function Relatorios() {
                   <th className="px-3 py-2 text-right">Entrou</th>
                   <th className="px-3 py-2 text-right">Vendeu</th>
                   <th className="px-3 py-2 text-right">Perdas</th>
+                  <th className="px-3 py-2 text-right">Consumo</th>
                   <th className="px-3 py-2 text-right">Contagem</th>
                   <th className="px-3 py-2 text-right">Saldo</th>
                 </tr>
@@ -288,19 +312,20 @@ function Relatorios() {
               <tbody className="divide-y divide-borda">
                 {estoqueMov.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-texto-suave">
+                    <td colSpan={7} className="px-3 py-8 text-center text-texto-suave">
                       Nenhuma movimentação de estoque no período.
                     </td>
                   </tr>
                 )}
                 {estoqueMov.map((m) => {
-                  const saldo = m.entrou - m.vendeu - m.perdas + m.ajustes;
+                  const saldo = m.entrou - m.vendeu - m.perdas - m.consumo + m.ajustes;
                   return (
                     <tr key={m.produtoId}>
                       <td className="px-3 py-2 font-semibold">{m.nome}</td>
                       <td className={`px-3 py-2 text-right ${m.entrou ? "text-emerald-700 dark:text-emerald-400" : "text-texto-suave"}`}>{m.entrou ? `+${num(m.entrou)}` : "—"}</td>
                       <td className={`px-3 py-2 text-right ${m.vendeu ? "" : "text-texto-suave"}`}>{m.vendeu ? num(m.vendeu) : "—"}</td>
                       <td className={`px-3 py-2 text-right ${m.perdas ? "text-red-600 dark:text-red-400" : "text-texto-suave"}`}>{m.perdas ? num(m.perdas) : "—"}</td>
+                      <td className={`px-3 py-2 text-right ${m.consumo ? "text-ouro-700 dark:text-ouro-400" : "text-texto-suave"}`}>{m.consumo ? num(m.consumo) : "—"}</td>
                       <td className="px-3 py-2 text-right text-texto-suave">
                         {m.ajustes ? `${m.ajustes > 0 ? "+" : ""}${num(m.ajustes)}` : "—"}
                       </td>
@@ -319,9 +344,10 @@ function Relatorios() {
                     <td className="px-3 py-2 text-right">+{num(totEstoque.entrou)}</td>
                     <td className="px-3 py-2 text-right">{num(totEstoque.vendeu)}</td>
                     <td className="px-3 py-2 text-right">{num(totEstoque.perdas)}</td>
+                    <td className="px-3 py-2 text-right">{num(totEstoque.consumo)}</td>
                     <td className="px-3 py-2 text-right">{num(totEstoque.ajustes)}</td>
                     <td className="px-3 py-2 text-right">
-                      {num(totEstoque.entrou - totEstoque.vendeu - totEstoque.perdas + totEstoque.ajustes)}
+                      {num(totEstoque.entrou - totEstoque.vendeu - totEstoque.perdas - totEstoque.consumo + totEstoque.ajustes)}
                     </td>
                   </tr>
                 </tfoot>
@@ -393,6 +419,72 @@ function Relatorios() {
               )}
             </table>
           </div>
+        </section>
+
+        {/* Consumo da equipe e cortesias: a ficha de cada pessoa */}
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-borda px-4 py-3">
+            <div>
+              <h2 className="text-sm font-bold">Consumo da equipe e cortesias</h2>
+              <p className="text-xs text-texto-suave">O que cada pessoa consumiu no período, sem passar no caixa</p>
+            </div>
+            {consumo.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-right text-xs text-texto-suave">
+                  {num(totConsumo.qtd)} itens
+                  {custo && (
+                    <>
+                      {" · custo "}
+                      <strong className="text-sm">{brl(totConsumo.custo)}</strong>
+                    </>
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => imprimirFicha(consumo.map(fichaDoPeriodo))}
+                  className="btn-secundario px-3 py-1.5 text-xs"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Imprimir todas
+                </button>
+              </div>
+            )}
+          </div>
+          {consumo.length === 0 ? (
+            <p className="px-3 py-8 text-center text-sm text-texto-suave">Nenhum consumo da equipe ou cortesia no período.</p>
+          ) : (
+            <ul className="max-h-[480px] divide-y divide-borda overflow-auto">
+              {consumo.map((c) => (
+                <li key={`${c.motivo}-${c.pessoa}`} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      {c.pessoa}{" "}
+                      <span className="ml-1 rounded-full bg-superficie-2 px-2 py-0.5 text-[11px] font-bold text-texto-suave">
+                        {ROTULO_MOTIVO[c.motivo]}
+                      </span>
+                    </p>
+                    <p className="text-xs text-texto-suave">
+                      {c.itens.map((i) => `${num(i.qtd)}x ${i.nome}`).join(" · ")}
+                    </p>
+                  </div>
+                  <div className="text-right text-sm tabular-nums">
+                    <p className="font-bold">{num(c.qtd)} {c.qtd === 1 ? "item" : "itens"}</p>
+                    {custo && <p className="text-xs text-texto-suave">custo {brl(c.custo)}</p>}
+                    <p className="text-xs text-texto-suave">no preço {brl(c.venda)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => imprimirFicha(fichaDoPeriodo(c))}
+                    className="btn-secundario px-3 py-1.5 text-xs"
+                    aria-label={`Imprimir ficha de ${c.pessoa}`}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Ficha
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* Vendas por cliente */}
@@ -495,6 +587,7 @@ function Relatorios() {
           </div>
         </section>
       </div>
+      {areaFicha}
     </>
   );
 }

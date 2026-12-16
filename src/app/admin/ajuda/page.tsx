@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   HandCoins,
   PackageMinus,
+  Utensils,
   PackagePlus,
   ShieldCheck,
   ShoppingCart,
@@ -112,6 +113,19 @@ const TAREFAS: Tarefa[] = [
     href: "/admin/estoque",
     botao: "Abrir Estoque",
     Icone: PackageMinus,
+    chave: "estoque",
+  },
+  {
+    titulo: "Consumo da equipe ou cortesia",
+    quando: "Funcionário comeu um espetinho, ou a casa deu uma cortesia.",
+    passos: [
+      "Em Estoque, toque em Consumo da equipe, escolha se é da equipe ou cortesia e digite o nome da pessoa.",
+      "Marque os itens (os espetinhos já aparecem na lista; outro produto, é só buscar) e toque em Lançar e imprimir ficha.",
+      "Sai do estoque e não entra no caixa. Em Relatórios, “Consumo da equipe e cortesias” mostra o total de cada pessoa no período e imprime a ficha dela.",
+    ],
+    href: "/admin/estoque",
+    botao: "Abrir Estoque",
+    Icone: Utensils,
     chave: "estoque",
   },
   {
