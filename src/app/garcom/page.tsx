@@ -33,7 +33,8 @@ import {
 import { useDados, novoId } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
 import { brl, horaBR } from "@/lib/format";
-import { adicionarItem, adicionarMaco, numeroVenda, pagoVenda, saldoVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
+import { adicionarItem, adicionarMaco, diaMovimento, hojeMovimento, numeroVenda, pagoVenda, saldoVenda, totalVenda, unidadesVenda } from "@/lib/vendas";
+import { nomePasta, useNomesEventos } from "@/lib/eventos";
 import { comStatus, minutosDesde, nomeComanda, normalizarMesa, pedidoEmAndamento, rotuloMesa } from "@/lib/pedidos";
 import { ROTULO_SETOR, type Pedido, type Produto, type SetorPedido, type Venda } from "@/lib/types";
 
@@ -84,7 +85,7 @@ function ListaMesas() {
   const { usuario, ehGarcom } = useAuth();
   const quem = useQuemSou();
   const agora = useAgora();
-  const [totalMesas, setTotalMesas] = useState(40);
+  const [totalMesas, setTotalMesas] = useState(60);
   const [totalBistros, setTotalBistros] = useState(20);
   const [configurando, setConfigurando] = useState(false);
   const [totalDigitado, setTotalDigitado] = useState("");
@@ -95,7 +96,7 @@ function ListaMesas() {
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    setTotalMesas(lerTotal(CHAVE_TOTAL_MESAS, 40, 1));
+    setTotalMesas(lerTotal(CHAVE_TOTAL_MESAS, 60, 1));
     setTotalBistros(lerTotal(CHAVE_TOTAL_BISTROS, 20, 0));
   }, []);
 
@@ -108,9 +109,22 @@ function ListaMesas() {
     router.replace("/garcom");
   }, [mesaUrl, router]);
 
-  const abertas = useMemo(
+  // Cada dia é uma pasta: a grade mostra só as mesas abertas hoje (dia de
+  // movimento, vira às 6h). Mesa que ficou aberta de outro dia não ocupa a
+  // de hoje — fica na lista "De outros dias" até alguém fechar.
+  const hoje = hojeMovimento();
+  const nomes = useNomesEventos();
+  const todasAbertas = useMemo(
     () => vendas.filter((v) => v.tipo === "COMANDA" && v.status === "ABERTA").sort(compararMesa),
     [vendas],
+  );
+  const abertas = useMemo(
+    () => todasAbertas.filter((v) => !v.mesa || diaMovimento(v.abertaEm) === hoje),
+    [todasAbertas, hoje],
+  );
+  const deOutrosDias = useMemo(
+    () => todasAbertas.filter((v) => v.mesa && diaMovimento(v.abertaEm) !== hoje).sort((a, b) => b.abertaEm.localeCompare(a.abertaEm)),
+    [todasAbertas, hoje],
   );
   // Uma mesa pode ter várias comandas (ex.: "Mesa 6 · Fulano" e "Mesa 6 · Ciclano").
   const porMesa = useMemo(() => {
@@ -250,14 +264,14 @@ function ListaMesas() {
   return (
     <>
       <Cabecalho
-        titulo="Mesas"
+        titulo={nomes[hoje] ? `Mesas · ${nomes[hoje]}` : "Mesas"}
         subtitulo={
           prontosTotal > 0 ? (
             <span className="font-bold text-sky-600 dark:text-sky-400">
               {prontosTotal} pedido(s) pronto(s) esperando pra levar
             </span>
           ) : (
-            `${abertas.length} ocupada(s) · toque numa mesa`
+            `${nomePasta(hoje, {})} · ${abertas.filter((v) => v.mesa).length} ocupada(s) · toque numa mesa`
           )
         }
         acao={
@@ -308,6 +322,32 @@ function ListaMesas() {
           <h2 className="mx-4 mt-5 mb-2 text-sm font-bold md:mx-6">Bistrôs</h2>
           {grade(bistros)}
         </>
+      )}
+
+      {deOutrosDias.length > 0 && (
+        <div className="mx-4 mt-6 md:mx-6">
+          <h2 className="mb-2 text-sm font-bold text-amber-700 dark:text-amber-400">
+            De outros dias, ainda em aberto ({deOutrosDias.length})
+          </h2>
+          <ul className="card divide-y divide-borda overflow-hidden">
+            {deOutrosDias.map((v) => (
+              <li key={v.id}>
+                <Link
+                  href={`/garcom?id=${v.id}`}
+                  className="flex items-center gap-3 px-4 py-3 transition hover:bg-superficie-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{nomeComanda(v)}</span>
+                    <span className="block text-xs text-texto-suave">
+                      {nomePasta(diaMovimento(v.abertaEm), nomes)} · {unidadesVenda(v)} itens
+                    </span>
+                  </span>
+                  <span className="font-bold tabular-nums">{brl(totalVenda(v))}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {/* Garçom não vê as comandas sem mesa (fiado, consumo da loja etc.). */}
@@ -562,7 +602,14 @@ function MesaAberta({ id }: { id: string }) {
   // Quem já está na mesa de destino (agora a mesa pode ter várias comandas).
   const destino = normalizarMesa(novaMesa);
   const noDestino = destino
-    ? vendas.filter((v) => v.tipo === "COMANDA" && v.status === "ABERTA" && v.mesa === destino && v.id !== c.id)
+    ? vendas.filter(
+        (v) =>
+          v.tipo === "COMANDA" &&
+          v.status === "ABERTA" &&
+          v.mesa === destino &&
+          v.id !== c.id &&
+          diaMovimento(v.abertaEm) === hojeMovimento(),
+      )
     : [];
 
   async function trocarMesa() {

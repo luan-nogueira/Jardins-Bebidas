@@ -59,8 +59,10 @@ function VerComanda() {
       </div>
     );
   }
+  // Volta pra aba certa: mesa fica na Interna, sem mesa na Externa.
+  const voltar = comanda.mesa ? "/admin/comandas" : "/admin/comandas?lado=externa";
   if (comanda.status !== "ABERTA") {
-    return <DetalheVenda venda={comanda} aoFechar={() => router.push("/admin/comandas")} />;
+    return <DetalheVenda venda={comanda} aoFechar={() => router.push(voltar)} />;
   }
 
   const c: Venda = comanda;
@@ -81,7 +83,7 @@ function VerComanda() {
     <>
       <div className="flex items-center gap-3 px-4 pt-5 pb-3 md:px-6 md:pt-8">
         <Link
-          href="/admin/comandas"
+          href={voltar}
           className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-borda hover:bg-superficie-2"
           aria-label="Voltar"
         >
@@ -261,7 +263,7 @@ function VerComanda() {
         aoConfirmar={async (r) => {
           await finalizar(vendaPorId(c.id) ?? c, r);
           setFechando(false);
-          router.push("/admin/comandas");
+          router.push(voltar);
         }}
       />
 
@@ -282,7 +284,7 @@ function VerComanda() {
                 try {
                   await cancelar(vendaPorId(c.id) ?? c);
                   setCancelando(false);
-                  router.push("/admin/comandas");
+                  router.push(voltar);
                 } finally {
                   setOcupado(false);
                 }

@@ -50,10 +50,10 @@ const TAREFAS: Tarefa[] = [
     chave: "vendas",
   },
   {
-    titulo: "Comanda (venda a prazo)",
+    titulo: "Comanda externa (festa, confraternização, bar)",
     quando: "Cliente vai pegando e paga depois.",
     passos: [
-      "Em Comandas, toque em Nova comanda e escolha o cliente (dá pra cadastrar na hora).",
+      "Em Comandas, aba Externa, toque em Nova comanda e escolha o cliente (dá pra cadastrar na hora).",
       "Vá adicionando os produtos. Enquanto a comanda está aberta, o estoque não muda.",
       "No fim, toque em Finalizar comanda: os itens saem do estoque.",
       "Receba tudo, parte, ou marque “deixar a prazo” com a data de vencimento. Dá pra dar desconto em R$ ou %.",
@@ -67,13 +67,26 @@ const TAREFAS: Tarefa[] = [
     titulo: "Receber de quem está devendo",
     quando: "Cliente voltou pra pagar o fiado.",
     passos: [
-      "Em Comandas, aba A receber (as vencidas ficam em vermelho).",
+      "Em Comandas, aba Externa → A receber (as vencidas ficam em vermelho).",
       "Toque na comanda do cliente e em Receber.",
       "Pode receber só uma parte — o resto continua em aberto. Se for abater um desconto no acerto, coloque em R$ ou %.",
     ],
     href: "/admin/comandas?aba=receber",
     botao: "Ver quem deve",
     Icone: HandCoins,
+    chave: "comandas",
+  },
+  {
+    titulo: "Mesas do dia (pastas)",
+    quando: "Ver como ficaram as mesas de cada dia ou evento.",
+    passos: [
+      "Em Comandas, aba Interna: cada dia é uma pasta com as mesas 1 a 60. Toque em Nome do evento pra chamar a pasta de, por exemplo, “Rick Rock”.",
+      "Verde é mesa fechada, amarelo é em aberto, cinza é sem consumo. Toque numa mesa pra ver a conta.",
+      "Todo dia (a partir das 6h) o garçom começa com as mesas livres. Mesa que não fechou fica em aberto na pasta do dia dela e aparece no app do garçom em “De outros dias”.",
+    ],
+    href: "/admin/comandas",
+    botao: "Abrir Comandas",
+    Icone: ClipboardList,
     chave: "comandas",
   },
   {

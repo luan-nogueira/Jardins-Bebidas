@@ -329,6 +329,8 @@ export function BotaoPagarSeparado({ venda, aoPagar }: { venda: Venda; aoPagar?:
             },
             proximoNumeroVenda(),
           );
+          // Fica na pasta do dia da mesa (mesa de ontem paga hoje continua em ontem).
+          if (atual.mesa) separada.abertaEm = atual.abertaEm;
           const quem = nome.trim();
           const final = await finalizar(separada, {
             ...r,

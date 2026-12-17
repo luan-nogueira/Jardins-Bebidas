@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ClipboardList, Plus, Search } from "lucide-react";
+import { ClipboardList, PartyPopper, Plus, Search, UtensilsCrossed } from "lucide-react";
 import { Cabecalho, Modal, Vazio } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { SeletorCliente, novaVenda } from "@/components/Vendas";
@@ -12,9 +12,12 @@ import { useAuth } from "@/lib/auth";
 import { brl, dataBR, dataHoraBR, hojeISO, normalizar } from "@/lib/format";
 import { numeroVenda, saldoVenda, totalVenda, vendaEmAberto } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
+import { PastasMesas } from "@/components/PastasMesas";
 import type { Cliente, Venda } from "@/lib/types";
 
 type Aba = "abertas" | "receber" | "fechadas";
+/** Interna = mesas da casa (uma pasta por dia); externa = festas, confraternizações, bares. */
+type Lado = "interna" | "externa";
 
 export default function ComandasPage() {
   return (
@@ -32,6 +35,9 @@ function ComandasInterno() {
   const { vendas, salvarVenda, proximoNumeroVenda, carregando } = useDados();
   const { usuario } = useAuth();
   const [aba, setAba] = useState<Aba>(() => (params.get("aba") === "receber" ? "receber" : "abertas"));
+  const [lado, setLado] = useState<Lado>(() =>
+    params.get("aba") === "receber" || params.get("nova") === "1" || params.get("lado") === "externa" ? "externa" : "interna",
+  );
   const [busca, setBusca] = useState("");
   const [abrindo, setAbrindo] = useState(() => params.get("nova") === "1");
   const [cliente, setCliente] = useState<Cliente | null>(null);
@@ -39,8 +45,9 @@ function ComandasInterno() {
 
   const comandas = useMemo(() => vendas.filter((v) => v.tipo === "COMANDA"), [vendas]);
   // Abertas em ordem de mesa (2 antes de 10); sem mesa vão pro fim, por ordem de abertura.
+  // Externa: comandas sem mesa. As mesas ficam nas pastas da aba Interna.
   const abertas = comandas
-    .filter((v) => v.status === "ABERTA")
+    .filter((v) => v.status === "ABERTA" && !v.mesa)
     .sort((a, b) => {
       if (!a.mesa !== !b.mesa) return a.mesa ? -1 : 1;
       return (
@@ -51,7 +58,7 @@ function ComandasInterno() {
   const aReceber = comandas.filter(vendaEmAberto).sort((a, b) =>
     (a.vencimento ?? "9999").localeCompare(b.vencimento ?? "9999"),
   );
-  const fechadas = comandas.filter((v) => v.status !== "ABERTA" && !vendaEmAberto(v));
+  const fechadas = comandas.filter((v) => v.status !== "ABERTA" && !vendaEmAberto(v) && !v.mesa);
 
   const lista = (aba === "abertas" ? abertas : aba === "receber" ? aReceber : fechadas).filter(
     (v) => !busca || normalizar(nomeComanda(v)).includes(normalizar(busca)),
@@ -88,15 +95,58 @@ function ComandasInterno() {
     <>
       <Cabecalho
         titulo="Comandas"
-        subtitulo="Venda a prazo — o estoque só baixa quando a comanda é finalizada"
+        subtitulo={
+          lado === "interna"
+            ? "Mesas da casa — uma pasta por dia, todo dia começa com as mesas livres"
+            : "Festas, confraternizações e bares — o estoque só baixa quando a comanda é finalizada"
+        }
         acao={
-          <button className="btn-primario" onClick={() => setAbrindo(true)}>
-            <Plus className="h-4 w-4" />
-            Nova comanda
-          </button>
+          lado === "externa" && (
+            <button className="btn-primario" onClick={() => setAbrindo(true)}>
+              <Plus className="h-4 w-4" />
+              Nova comanda
+            </button>
+          )
         }
       />
 
+      <div className="px-4 md:px-6">
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          {(
+            [
+              ["interna", "Interna (mesas)", UtensilsCrossed],
+              ["externa", "Externa", PartyPopper],
+            ] as const
+          ).map(([chave, rotulo, Icone]) => (
+            <button
+              key={chave}
+              onClick={() => setLado(chave)}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-bold transition ${
+                lado === chave ? "border-acento bg-acento/10 text-texto" : "border-borda text-texto-suave hover:text-texto"
+              }`}
+            >
+              <Icone className="h-4 w-4" />
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {lado === "interna" ? (
+        <>
+          <div className="relative mx-4 mb-4 md:mx-6">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-texto-suave" />
+            <input
+              className="campo pl-9"
+              placeholder="Buscar evento ou dia…"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </div>
+          <PastasMesas busca={busca} />
+        </>
+      ) : (
+      <>
       <div className="px-4 md:px-6">
         <div className="mb-3 grid grid-cols-3 gap-1 rounded-xl bg-superficie-2 p-1">
           {(
@@ -132,7 +182,7 @@ function ComandasInterno() {
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-texto-suave" />
           <input
             className="campo pl-9"
-            placeholder="Buscar cliente ou mesa…"
+            placeholder="Buscar cliente…"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
           />
@@ -182,6 +232,8 @@ function ComandasInterno() {
             );
           })}
         </ul>
+      )}
+      </>
       )}
 
       <Modal
