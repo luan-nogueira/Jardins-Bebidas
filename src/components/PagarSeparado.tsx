@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { HandCoins, Minus, Percent, Plus, Users } from "lucide-react";
+import { ArrowLeftRight, HandCoins, Minus, Percent, Plus, Users } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { ModalPagamento, novaVenda, useAcoesVenda } from "@/components/Vendas";
 import { useDados } from "@/lib/store";
 import { brl, horaBR, paraNumero } from "@/lib/format";
-import { ROTULO_FORMA, saldoVenda, subtotalItens, totalVenda } from "@/lib/vendas";
+import { FORMAS, ROTULO_FORMA, saldoVenda, subtotalItens, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
-import type { Venda, VendaItem } from "@/lib/types";
+import type { Venda, VendaItem, VendaPagamento } from "@/lib/types";
 
 /*
  * Pagar separado: um cliente da mesa escolhe só o que consumiu e paga.
@@ -18,8 +18,27 @@ import type { Venda, VendaItem } from "@/lib/types";
 
 /** Total, o que já foi pago por conta e quanto falta — some se ninguém pagou nada ainda. */
 export function ResumoConta({ venda }: { venda: Venda }) {
+  const { salvarVenda, vendaPorId } = useDados();
+  const [trocando, setTrocando] = useState<VendaPagamento | null>(null);
+  const [ocupado, setOcupado] = useState(false);
   if (venda.pagamentos.length === 0) return null;
   const falta = saldoVenda(venda);
+
+  async function trocarForma(p: VendaPagamento, forma: VendaPagamento["forma"]) {
+    setOcupado(true);
+    try {
+      const atual = vendaPorId(venda.id) ?? venda;
+      await salvarVenda({
+        ...atual,
+        pagamentos: atual.pagamentos.map((x) => (x.id === p.id ? { ...x, forma } : x)),
+        atualizadoEm: new Date().toISOString(),
+      });
+      setTrocando(null);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
   return (
     <div className="space-y-1 rounded-xl border border-borda p-3 text-sm">
       <div className="flex justify-between">
@@ -27,17 +46,48 @@ export function ResumoConta({ venda }: { venda: Venda }) {
         <span className="font-semibold tabular-nums">{brl(totalVenda(venda))}</span>
       </div>
       {venda.pagamentos.map((p) => (
-        <div key={p.id} className="flex justify-between text-emerald-700 dark:text-emerald-400">
-          <span>
+        <div key={p.id} className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+          <span className="min-w-0">
             {p.obs ? `${p.obs} pagou` : "Pago"} · {horaBR(p.data)} · {ROTULO_FORMA[p.forma]}
           </span>
-          <span className="tabular-nums">− {brl(p.valor)}</span>
+          <span className="ml-auto shrink-0 tabular-nums">− {brl(p.valor)}</span>
+          {venda.status === "ABERTA" && (
+            <button
+              type="button"
+              className="flex shrink-0 items-center gap-1 rounded-lg border border-borda px-1.5 py-0.5 text-[11px] font-semibold text-texto-suave transition hover:border-acento hover:text-acento"
+              onClick={() => setTrocando(p)}
+              aria-label={`Trocar forma de pagamento de ${brl(p.valor)}`}
+              title="Trocar forma de pagamento"
+            >
+              <ArrowLeftRight className="h-3 w-3" />
+              Trocar
+            </button>
+          )}
         </div>
       ))}
       <div className="flex justify-between border-t border-borda pt-1 font-black">
         <span>Falta pagar</span>
         <span className="text-acento tabular-nums">{brl(Math.max(0, falta))}</span>
       </div>
+
+      <Modal aberto={!!trocando} aoFechar={() => !ocupado && setTrocando(null)} titulo="Corrigir forma de pagamento">
+        {trocando && (
+          <div className="space-y-3">
+            <p className="text-sm text-texto-suave">
+              {brl(trocando.valor)} lançado como <strong className="text-texto">{ROTULO_FORMA[trocando.forma]}</strong> às{" "}
+              {horaBR(trocando.data)}. Foi pago em:
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {FORMAS.filter((f) => f !== trocando.forma).map((f) => (
+                <button key={f} type="button" disabled={ocupado} className="btn-secundario" onClick={() => trocarForma(trocando, f)}>
+                  {ROTULO_FORMA[f]}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-texto-suave">O valor e a hora continuam iguais; o caixa passa a contar na forma certa.</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
