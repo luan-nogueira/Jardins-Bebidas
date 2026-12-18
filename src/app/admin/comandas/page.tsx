@@ -138,7 +138,7 @@ function ComandasInterno() {
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-texto-suave" />
             <input
               className="campo pl-9"
-              placeholder="Buscar evento ou dia…"
+              placeholder="Buscar evento, dia ou cliente…"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
             />

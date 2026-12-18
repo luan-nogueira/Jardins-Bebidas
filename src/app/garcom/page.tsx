@@ -20,6 +20,7 @@ import {
 import { Cabecalho, Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { BotaoAbaterValor, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
+import { BotaoAcertarDepois, BotaoNomeMesa } from "@/components/MesaCliente";
 import { ListaItens, ModalPagamento, SeletorProdutos, novaVenda, useAcoesVenda } from "@/components/Vendas";
 import {
   ChipPedido,
@@ -814,6 +815,7 @@ function MesaAberta({ id }: { id: string }) {
                 <ArrowLeftRight className="h-4 w-4" />
                 Trocar de mesa
               </button>
+              <BotaoNomeMesa venda={c} />
               <BotaoPagarSeparado
                 venda={c}
                 aoPagar={(v) => {
@@ -831,6 +833,7 @@ function MesaAberta({ id }: { id: string }) {
               <button className="btn-primario w-full" disabled={c.itens.length === 0} onClick={() => setFechando(true)}>
                 Fechar conta
               </button>
+              {!ehGarcom && <BotaoAcertarDepois venda={c} aoConcluir={() => router.push("/garcom")} />}
               {permissoes.excluir && !ehGarcom && (
                 <button
                   type="button"

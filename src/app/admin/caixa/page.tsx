@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -22,7 +23,7 @@ import { FORMAS, calcularCaixa, numeroCaixa, useCaixas } from "@/lib/caixa";
 import { definirCaixaDestePc } from "@/lib/caixaPc";
 import { baixarPdfCaixa } from "@/lib/relatorioCaixa";
 import { CAIXA_DA_LOJA, CATEGORIAS_GASTO } from "@/lib/gastos";
-import type { Caixa, CaixaMovimento, ContaPagar } from "@/lib/types";
+import type { Caixa, CaixaMovimento, ContaPagar, Venda } from "@/lib/types";
 
 /*
  * Caixa: abre com o fundo de troco, registra sangria (tirar dinheiro, com
@@ -463,6 +464,7 @@ function CaixaInterno() {
           caixa={aberto}
           esperado={detalhe.resumo.dinheiroEsperado}
           porForma={detalhe.resumo.porForma}
+          mesasAbertas={vendas.filter((v) => v.status === "ABERTA" && v.mesa)}
           aoFechar={() => setFechando(false)}
           aoConfirmar={async (contado, obs) => {
             const fechadoEm = new Date().toISOString();
@@ -753,6 +755,7 @@ function ModalFechar({
   caixa,
   esperado,
   porForma,
+  mesasAbertas,
   aoFechar,
   aoConfirmar,
 }: {
@@ -760,6 +763,7 @@ function ModalFechar({
   caixa: Caixa;
   esperado: number;
   porForma: Partial<Record<(typeof FORMAS)[number], number>>;
+  mesasAbertas: Venda[];
   aoFechar: () => void;
   aoConfirmar: (contado: number, obs: string) => Promise<void>;
 }) {
@@ -805,6 +809,29 @@ function ModalFechar({
       }
     >
       <div className="space-y-3">
+        {mesasAbertas.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="font-bold">
+              {mesasAbertas.length === 1 ? "Ainda tem 1 mesa em aberto" : `Ainda tem ${mesasAbertas.length} mesas em aberto`}
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {[...mesasAbertas]
+                .sort((a, b) => a.abertaEm.localeCompare(b.abertaEm))
+                .map((v) => (
+                  <li key={v.id} className="flex justify-between gap-2">
+                    <Link href={`/admin/comandas/ver?id=${v.id}`} className="truncate underline">
+                      {nomeComanda(v)} · {dataHoraBR(v.abertaEm)}
+                    </Link>
+                    <span className="shrink-0 font-semibold tabular-nums">{brl(totalVenda(v))}</span>
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-1 text-xs">
+              Dá para fechar o caixa assim mesmo. Se o cliente vai pagar outro dia, abra a mesa e use &quot;Cliente vai
+              acertar depois&quot;.
+            </p>
+          </div>
+        )}
         <div className="space-y-0.5 rounded-xl border border-borda p-3">
           {FORMAS.map((f) => (
             <Par key={f} rotulo={`Recebido em ${ROTULO_FORMA[f]}`} valor={brl(porForma[f] ?? 0)} />

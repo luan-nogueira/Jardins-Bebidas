@@ -10,6 +10,7 @@ import { ListaItens, ModalPagamento, SeletorProdutos, useAcoesVenda } from "@/co
 import { BotaoAbaterValor, BotaoAcrescimo, BotaoDesconto, BotaoPagarSeparado, ResumoConta } from "@/components/PagarSeparado";
 import { DetalheVenda } from "@/components/DetalheVenda";
 import { BotaoTransferirItens } from "@/components/TransferirItens";
+import { BotaoAcertarDepois, BotaoNomeMesa } from "@/components/MesaCliente";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -153,6 +154,8 @@ function VerComanda() {
               <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
               <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
               <BotaoTransferirItens venda={c} />
+              {c.mesa && <BotaoNomeMesa venda={c} />}
+              {c.mesa && <BotaoAcertarDepois venda={c} aoConcluir={() => router.push(voltar)} />}
               <button className="btn-primario w-full" onClick={() => setEditando(true)}>
                 <Pencil className="h-4 w-4" />
                 Editar / cobrar comanda
@@ -213,6 +216,7 @@ function VerComanda() {
             <BotaoImprimirVenda venda={c} className="btn-secundario w-full" />
               <BotaoEnviarConta venda={c} className="btn-secundario w-full" />
             <BotaoTransferirItens venda={c} />
+            {c.mesa && <BotaoNomeMesa venda={c} />}
             <BotaoPagarSeparado venda={c} />
             <BotaoAbaterValor venda={c} />
             <BotaoDesconto venda={c} />
@@ -224,6 +228,7 @@ function VerComanda() {
             >
               Finalizar comanda
             </button>
+            {c.mesa && <BotaoAcertarDepois venda={c} aoConcluir={() => router.push(voltar)} />}
             <p className="text-xs text-texto-suave">
               Ao finalizar, os itens saem do estoque. Dá pra receber tudo, parte, ou
               deixar a prazo com data de vencimento. Desconto e acréscimo (R$ ou %) podem ser dados antes, nos botões acima, ou na hora de finalizar.

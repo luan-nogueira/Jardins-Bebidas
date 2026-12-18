@@ -53,6 +53,12 @@ export function PastasMesas({ busca }: { busca: string }) {
   const [nomeDigitado, setNomeDigitado] = useState("");
 
   useEffect(() => setTotalMesas(lerTotalMesas()), []);
+  // Relógio pro "há quanto tempo a mesa está aberta" andar sozinho.
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   const pastas = useMemo(() => {
     const mapa = new Map<string, Pasta>();
@@ -77,7 +83,11 @@ export function PastasMesas({ busca }: { busca: string }) {
 
   const termo = busca.trim().toLowerCase();
   const visiveis = termo
-    ? pastas.filter((p) => nomePasta(p.dia, nomes).toLowerCase().includes(termo))
+    ? pastas.filter(
+        (p) =>
+          nomePasta(p.dia, nomes).toLowerCase().includes(termo) ||
+          [...p.porMesa.values()].some((l) => l.some((v) => v.clienteNome?.toLowerCase().includes(termo))),
+      )
     : pastas;
 
   function alternar(dia: string) {
@@ -171,6 +181,12 @@ export function PastasMesas({ busca }: { busca: string }) {
                   const emAberto = lista.some((v) => v.status === "ABERTA");
                   const aReceber = !emAberto && lista.some(vendaEmAberto);
                   const total = lista.reduce((s, v) => s + totalVenda(v), 0);
+                  const clientes = [...new Set(lista.map((v) => v.clienteNome?.trim()).filter(Boolean))] as string[];
+                  const primeiro = clientes[0]?.split(/\s+/)[0] ?? "";
+                  const quem = clientes.length <= 1 ? primeiro : `${primeiro} +${clientes.length - 1}`;
+                  const desde = lista.filter((v) => v.status === "ABERTA").reduce((min, v) => (v.abertaEm < min ? v.abertaEm : min), "~");
+                  const horas = desde === "~" ? 0 : Math.floor((agora - new Date(desde).getTime()) / 3_600_000);
+                  const tempo = horas < 1 ? "" : horas < 24 ? `${horas}h` : `${Math.floor(horas / 24)}d`;
                   const curto = m.startsWith(BISTRO) ? `B${m.slice(BISTRO.length)}` : m;
                   const cor = lista.length === 0
                     ? "bg-superficie-2 text-texto-suave"
@@ -188,7 +204,8 @@ export function PastasMesas({ busca }: { busca: string }) {
                         className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-lg px-0.5 transition active:scale-95 disabled:active:scale-100 ${cor}`}
                         aria-label={`${rotuloMesa(m)}: ${
                           lista.length === 0 ? "sem consumo" : emAberto ? "em aberto" : aReceber ? "fechada a receber" : "fechada"
-                        }`}
+                        }${quem ? `, ${clientes.join(", ")}` : ""}${tempo ? `, aberta há ${tempo}` : ""}`}
+                        title={clientes.join(", ") || undefined}
                       >
                         <span className={`leading-none font-black tabular-nums ${curto.length > 3 ? "text-xs" : "text-lg"}`}>
                           {curto}
@@ -196,6 +213,18 @@ export function PastasMesas({ busca }: { busca: string }) {
                         <span className="mt-0.5 w-full truncate text-center text-[10px] leading-tight font-semibold tabular-nums">
                           {lista.length === 0 ? "0" : brl(total).replace("R$", "").trim()}
                         </span>
+                        {quem && (
+                          <span className="w-full truncate text-center text-[10px] leading-tight font-medium opacity-90">{quem}</span>
+                        )}
+                        {tempo && (
+                          <span
+                            className={`absolute top-0.5 left-0.5 rounded px-1 text-[9px] leading-tight font-bold tabular-nums ${
+                              horas >= 4 ? "bg-red-600 text-white" : "bg-black/15"
+                            }`}
+                          >
+                            {tempo}
+                          </span>
+                        )}
                         {lista.length > 0 && !emAberto && !aReceber && <Check className="absolute top-0.5 right-0.5 h-3 w-3" />}
                       </button>
                     </li>
@@ -212,6 +241,7 @@ export function PastasMesas({ busca }: { busca: string }) {
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-amber-400" /> Em aberto</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-emerald-500" /> Fechada</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-orange-200" /> Fechada a receber</span>
+        <span className="flex items-center gap-1.5"><span className="rounded bg-red-600 px-1 text-[9px] font-bold text-white">4h</span> Aberta há 4 horas ou mais</span>
       </div>
 
       <Modal
