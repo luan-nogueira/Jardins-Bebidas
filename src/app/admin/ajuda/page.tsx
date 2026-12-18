@@ -175,6 +175,7 @@ const TAREFAS: Tarefa[] = [
     passos: [
       "Em Financeiro ficam as contas a pagar (das entradas a prazo e as que você lançar, como aluguel e luz).",
       "Toque no círculo da conta pra marcar como paga.",
+      "Relatório por fornecedor: em Contas a pagar, toque em Por fornecedor. Mostra o que está em aberto (e vencido) e o que foi pago no período, de todos ou de um fornecedor só, e baixa em PDF.",
       "O fluxo de caixa mostra, dia a dia, o que entrou e o que saiu.",
     ],
     href: "/admin/financeiro",

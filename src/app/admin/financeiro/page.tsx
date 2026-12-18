@@ -27,6 +27,7 @@ import {
 import { Cabecalho, Modal } from "@/components/ui";
 import { Protegido } from "@/components/Protegido";
 import { DetalheVenda } from "@/components/DetalheVenda";
+import { BotaoRelatorioFornecedores } from "@/components/RelatorioFornecedores";
 import { somarMeses } from "@/components/Compras";
 import { BarrasHorizontais, CartaoGrafico } from "@/components/Graficos";
 import { useDados, useHistorico, novoId } from "@/lib/store";
@@ -443,6 +444,7 @@ Dar baixa mesmo assim? A saída vai contar duas vezes.`,
                 <option value="pagas">Pagas</option>
                 <option value="todas">Todas</option>
               </select>
+              <BotaoRelatorioFornecedores />
               <button className="btn-secundario shrink-0" onClick={abrirNova}>
                 <Plus className="h-4 w-4" />
                 Nova conta
