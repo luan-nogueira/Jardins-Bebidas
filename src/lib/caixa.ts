@@ -56,6 +56,32 @@ export function useCaixas() {
 }
 
 const dentro = (iso: string | undefined, de: string, ate: string) => !!iso && iso >= de && iso <= ate;
+
+/** Caixas abertos antes disto ficam como estavam (o fechamento já foi conferido). */
+const ORFAS_DESDE = "2026-12-19T03:00:00.000Z";
+const UM_DIA = 24 * 60 * 60 * 1000;
+
+/**
+ * Venda/pagamento feito com nenhum caixa aberto (ex.: comanda fechada antes
+ * de abrir o caixa): entra no próximo caixa aberto, se for em até 24 h.
+ */
+function deCaixaFechado(iso: string | undefined, caixa: Caixa, todos: Caixa[], agora: string): boolean {
+  if (!iso || iso >= caixa.abertoEm || caixa.abertoEm < ORFAS_DESDE) return false;
+  if (new Date(caixa.abertoEm).getTime() - new Date(iso).getTime() > UM_DIA) return false;
+  const lista = todos.some((c) => c.id === caixa.id) ? todos : [...todos, caixa];
+  // Algum caixa estava aberto nessa hora: é dele.
+  if (lista.some((c) => dentro(iso, c.abertoEm, c.fechadoEm ?? agora))) return false;
+  // Só o primeiro caixa aberto depois fica com ela.
+  const proximo = lista
+    .filter((c) => c.abertoEm > iso)
+    .sort((a, b) => a.abertoEm.localeCompare(b.abertoEm) || a.numero - b.numero)[0];
+  return proximo?.id === caixa.id;
+}
+
+/** Venda que entrou neste caixa mas foi feita antes de ele abrir. */
+export function feitaAntesDeAbrir(v: Venda, caixa: Caixa): boolean {
+  return !!v.finalizadaEm && v.finalizadaEm < caixa.abertoEm;
+}
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface DetalheCaixa {
@@ -84,7 +110,7 @@ export function calcularCaixa(
   const outros = todosCaixas.filter((c) => c.id !== caixa.id);
   const ehDoCaixa = (iso: string | undefined, caixaId?: string) => {
     if (caixaId) return caixaId === caixa.id;
-    if (!dentro(iso, de, ate)) return false;
+    if (!dentro(iso, de, ate)) return deCaixaFechado(iso, caixa, todosCaixas, agora);
     // Outro caixa de número menor aberto nessa hora fica com o lançamento.
     return !outros.some(
       (o) => o.numero < caixa.numero && dentro(iso, o.abertoEm, o.fechadoEm ?? agora),

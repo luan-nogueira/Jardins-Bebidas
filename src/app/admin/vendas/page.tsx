@@ -238,7 +238,7 @@ function VendasInterno() {
       {!caixa.carregando && !caixa.aberto && (
         <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm md:mx-6 dark:border-amber-900 dark:bg-amber-950/40">
           <span className="min-w-0 flex-1 font-semibold text-amber-900 dark:text-amber-300">
-            O caixa está fechado. Abra o caixa pra as vendas entrarem no fechamento do dia.
+            O caixa está fechado. Venda feita agora entra no próximo caixa que for aberto.
           </span>
           <Link href="/admin/caixa" className="btn-primario px-3 py-1.5 text-sm">
             Abrir caixa

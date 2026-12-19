@@ -1,5 +1,5 @@
 import { EMPRESA } from "./empresa";
-import { calcularCaixa, FORMAS, numeroCaixa } from "./caixa";
+import { calcularCaixa, FORMAS, feitaAntesDeAbrir, numeroCaixa } from "./caixa";
 import { ROTULO_FORMA, numeroVenda, totalVenda } from "./vendas";
 import { nomeComanda } from "./pedidos";
 import type { Caixa, Venda } from "./types";
@@ -214,7 +214,7 @@ export async function baixarPdfCaixa(
     d.vendas.map((v) => [
       hora(v.finalizadaEm ?? v.abertaEm),
       numeroVenda(v.numero),
-      v.mesa || v.clienteNome ? nomeComanda(v) : "Consumidor final",
+      `${v.mesa || v.clienteNome ? nomeComanda(v) : "Consumidor final"}${feitaAntesDeAbrir(v, caixa) ? " (antes de abrir o caixa)" : ""}`,
       formas(v),
       brl(totalVenda(v)),
     ]),

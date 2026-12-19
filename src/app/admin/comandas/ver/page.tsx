@@ -13,6 +13,7 @@ import { BotaoTransferirItens } from "@/components/TransferirItens";
 import { BotaoAcertarDepois, BotaoNomeMesa } from "@/components/MesaCliente";
 import { BotaoEnviarConta, BotaoImprimirVenda } from "@/components/CupomVenda";
 import { useDados } from "@/lib/store";
+import { useCaixas } from "@/lib/caixa";
 import { useAuth } from "@/lib/auth";
 import { brl, dataHoraBR } from "@/lib/format";
 import { adicionarItem, adicionarMaco, numeroVenda, saldoVenda, subtotalItens, totalVenda } from "@/lib/vendas";
@@ -37,6 +38,7 @@ function VerComanda() {
   const { vendaPorId, salvarVenda, carregando, pendenciaDoCliente, pedidos } = useDados();
   const { finalizar, cancelar } = useAcoesVenda();
   const { permissoes } = useAuth();
+  const caixas = useCaixas();
   const comanda = vendaPorId(id);
 
   const [adicionando, setAdicionando] = useState(false);
@@ -106,6 +108,17 @@ function VerComanda() {
           <span className="hidden sm:inline">{editando ? "Só visualizar" : "Editar / cobrar"}</span>
         </button>
       </div>
+
+      {!caixas.carregando && caixas.abertos.length === 0 && (
+        <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm md:mx-6 dark:border-amber-900 dark:bg-amber-950/40">
+          <span className="min-w-0 flex-1 font-semibold text-amber-900 dark:text-amber-300">
+            O caixa está fechado. Se fechar a comanda agora, ela entra no próximo caixa que for aberto.
+          </span>
+          <Link href="/admin/caixa" className="btn-primario px-3 py-1.5 text-sm">
+            Abrir caixa
+          </Link>
+        </div>
+      )}
 
       {!editando && (
         <div className="grid gap-4 px-4 pb-6 md:px-6 xl:grid-cols-[1fr_360px]">

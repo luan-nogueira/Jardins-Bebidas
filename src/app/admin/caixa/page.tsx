@@ -19,7 +19,7 @@ import { brl, dataHoraBR, horaBR, paraNumero, hojeISO } from "@/lib/format";
 import { ROTULO_FORMA, diaLocal, numeroVenda, totalVenda } from "@/lib/vendas";
 import { nomeComanda } from "@/lib/pedidos";
 import { DetalheVenda } from "@/components/DetalheVenda";
-import { FORMAS, calcularCaixa, numeroCaixa, useCaixas } from "@/lib/caixa";
+import { FORMAS, calcularCaixa, feitaAntesDeAbrir, numeroCaixa, useCaixas } from "@/lib/caixa";
 import { definirCaixaDestePc } from "@/lib/caixaPc";
 import { baixarPdfCaixa } from "@/lib/relatorioCaixa";
 import { CAIXA_DA_LOJA, CATEGORIAS_GASTO } from "@/lib/gastos";
@@ -290,6 +290,11 @@ function CaixaInterno() {
                       </span>
                       <span className="min-w-0 flex-1 truncate">
                         {numeroVenda(v.numero)} · {v.mesa || v.clienteNome ? nomeComanda(v) : "Consumidor final"}
+                        {feitaAntesDeAbrir(v, aberto) && (
+                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-300">
+                            antes de abrir o caixa
+                          </span>
+                        )}
                       </span>
                       <span className="shrink-0 text-xs text-texto-suave">
                         {[...new Set(v.pagamentos.map((p) => ROTULO_FORMA[p.forma]))].join(" + ") || "A prazo"}
