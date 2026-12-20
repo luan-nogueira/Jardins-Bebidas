@@ -244,6 +244,8 @@ const REGRAS: [RegExp, string][] = [
   [/sangria|deposit/, "Sangria depositada"],
   [/retirada/, "Retirada de sócio"],
   [/bafo/, "Bafo (repasse)"],
+  [/contab|contador|honorario/, "Honorários contábeis"],
+  [/\bsistema\b/, "Sistema"],
   [/investimento|cofre/, "Investimento"],
   [/material de limpeza|produto de limpeza/, "Limpeza"],
   [/carne|torresmo/, "Carnes"],

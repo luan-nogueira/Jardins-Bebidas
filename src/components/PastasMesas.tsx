@@ -32,7 +32,8 @@ interface Pasta {
   porMesa: Map<string, Venda[]>;
   abertas: number;
   fechadas: number;
-  total: number;
+  totalAberto: number;
+  totalFechado: number;
 }
 
 /**
@@ -62,16 +63,20 @@ export function PastasMesas({ busca }: { busca: string }) {
 
   const pastas = useMemo(() => {
     const mapa = new Map<string, Pasta>();
-    const nova = (dia: string): Pasta => ({ dia, porMesa: new Map(), abertas: 0, fechadas: 0, total: 0 });
+    const nova = (dia: string): Pasta => ({ dia, porMesa: new Map(), abertas: 0, fechadas: 0, totalAberto: 0, totalFechado: 0 });
     mapa.set(hoje, nova(hoje));
     for (const v of vendas) {
       if (v.tipo !== "COMANDA" || !v.mesa || v.status === "CANCELADA") continue;
       const dia = diaMovimento(v.abertaEm);
       const p = mapa.get(dia) ?? nova(dia);
       p.porMesa.set(v.mesa, [...(p.porMesa.get(v.mesa) ?? []), v]);
-      if (v.status === "ABERTA") p.abertas++;
-      else p.fechadas++;
-      p.total += totalVenda(v);
+      if (v.status === "ABERTA") {
+        p.abertas++;
+        p.totalAberto += totalVenda(v);
+      } else {
+        p.fechadas++;
+        p.totalFechado += totalVenda(v);
+      }
       mapa.set(dia, p);
     }
     const limite = [...mapa.keys()].sort().reverse()[DIAS_PASTAS - 1] ?? "";
@@ -155,9 +160,11 @@ export function PastasMesas({ busca }: { busca: string }) {
                   </span>
                   <span className="block text-xs text-texto-suave">
                     {p.abertas > 0 && (
-                      <strong className="text-amber-700 dark:text-amber-400">{p.abertas} em aberto · </strong>
+                      <strong className="text-amber-700 dark:text-amber-400">
+                        Em aberto ({p.abertas}): {brl(p.totalAberto)} ·{" "}
+                      </strong>
                     )}
-                    {p.fechadas} fechada(s) · {brl(p.total)}
+                    Fechado ({p.fechadas}): {brl(p.totalFechado)}
                   </span>
                 </span>
               </button>
