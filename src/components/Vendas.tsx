@@ -146,9 +146,9 @@ export function SeletorProdutos({
     setToques((t) => ({ id: p.id, n: t.id === p.id ? t.n + 1 : 1 }));
     aoEscolher({ ...p, precoUn: v, precoRetirada: undefined, precoPromo: undefined }, 1);
   }
-  /** Na retirada, produto com preço de caixa fechada (ex.: fardo de latão a R$ 78) vende a caixa por esse preço. */
+  /** Produto com preço de caixa fechada (ex.: fardo de latão a R$ 78) vende a caixa por esse preço, no local ou na retirada. */
   function caixaFechada(p: Produto) {
-    return retirada && !!aoEscolherMaco && (p.precoPacote ?? 0) > 0 && p.unPorCaixa > 1 && !vendePorMaco(p);
+    return !!aoEscolherMaco && (p.precoPacote ?? 0) > 0 && p.unPorCaixa > 1 && !vendePorMaco(p);
   }
   function escolher(p: Produto, qtd = 1) {
     if (p.precoVariavel) {
@@ -360,7 +360,7 @@ function CartaoProduto({
   /** Muda a cada toque nesse produto — reinicia o "pulo" do ícone. */
   toques: number;
   aoEscolher: (qtd: number) => void;
-  /** Preço próprio da caixa fechada (só na retirada); sem ele a caixa sai unidade × quantidade. */
+  /** Preço próprio da caixa fechada; sem ele a caixa sai unidade × quantidade. */
   precoCaixa?: number;
   aoCaixa: () => void;
 }) {
