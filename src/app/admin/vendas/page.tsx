@@ -20,7 +20,8 @@ import Link from "next/link";
 import { useCaixas } from "@/lib/caixa";
 import { BotaoImprimirVenda, useImprimirVenda } from "@/components/CupomVenda";
 
-const CHAVE_IMPRIMIR = "jardins:vender-imprimir-cupom";
+// v2: impressão automática passou a vir desligada; só liga quem marcar.
+const CHAVE_IMPRIMIR = "jardins:vender-imprimir-cupom-v2";
 import { MiniBrinde } from "@/components/Brinde";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -66,11 +67,11 @@ function VendasInterno() {
   /** Última venda fechada aqui — fica à mão pra imprimir o cupom. */
   const [ultima, setUltima] = useState<Venda | null>(null);
   // Imprimir o cupom sozinho ao finalizar — escolha lembrada neste computador.
-  const [imprimirAoFechar, setImprimirAoFechar] = useState(true);
+  const [imprimirAoFechar, setImprimirAoFechar] = useState(false);
   const impressao = useImprimirVenda();
   useEffect(() => {
     try {
-      if (localStorage.getItem(CHAVE_IMPRIMIR) === "nao") setImprimirAoFechar(false);
+      if (localStorage.getItem(CHAVE_IMPRIMIR) === "sim") setImprimirAoFechar(true);
     } catch {}
   }, []);
   function mudarImprimir(sim: boolean) {
