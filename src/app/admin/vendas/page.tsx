@@ -22,6 +22,8 @@ import { BotaoImprimirVenda, useImprimirVenda } from "@/components/CupomVenda";
 
 // v2: impressão automática passou a vir desligada; só liga quem marcar.
 const CHAVE_IMPRIMIR = "jardins:vender-imprimir-cupom-v2";
+// Faixa "Venda #… · Imprimir cupom" depois de finalizar: só aparece se marcar.
+const CHAVE_FAIXA = "jardins:vender-mostrar-ultima";
 import { MiniBrinde } from "@/components/Brinde";
 import { useDados } from "@/lib/store";
 import { useAuth } from "@/lib/auth";
@@ -68,12 +70,21 @@ function VendasInterno() {
   const [ultima, setUltima] = useState<Venda | null>(null);
   // Imprimir o cupom sozinho ao finalizar — escolha lembrada neste computador.
   const [imprimirAoFechar, setImprimirAoFechar] = useState(false);
+  const [mostrarUltima, setMostrarUltima] = useState(false);
   const impressao = useImprimirVenda();
   useEffect(() => {
     try {
       if (localStorage.getItem(CHAVE_IMPRIMIR) === "sim") setImprimirAoFechar(true);
+      if (localStorage.getItem(CHAVE_FAIXA) === "sim") setMostrarUltima(true);
     } catch {}
   }, []);
+  function mudarMostrarUltima(sim: boolean) {
+    setMostrarUltima(sim);
+    if (!sim) setUltima(null);
+    try {
+      localStorage.setItem(CHAVE_FAIXA, sim ? "sim" : "nao");
+    } catch {}
+  }
   function mudarImprimir(sim: boolean) {
     setImprimirAoFechar(sim);
     try {
@@ -247,7 +258,7 @@ function VendasInterno() {
         </div>
       )}
 
-      {ultima && (
+      {ultima && mostrarUltima && (
         <div className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 md:mx-6 dark:border-emerald-900 dark:bg-emerald-950/40">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
           <span className="min-w-0 flex-1 text-sm font-semibold">
@@ -366,16 +377,28 @@ function VendasInterno() {
         textoConfirmar="Finalizar venda"
         clienteId={cliente?.id}
         extra={
-          <label className="flex items-center gap-2 rounded-xl border border-borda px-3 py-2.5 text-sm font-semibold">
-            <input
-              type="checkbox"
-              checked={imprimirAoFechar}
-              onChange={(e) => mudarImprimir(e.target.checked)}
-              className="h-4 w-4 accent-[var(--acento)]"
-            />
-            <Printer className="h-4 w-4 text-texto-suave" />
-            Imprimir cupom ao finalizar
-          </label>
+          <>
+            <label className="flex items-center gap-2 rounded-xl border border-borda px-3 py-2.5 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={imprimirAoFechar}
+                onChange={(e) => mudarImprimir(e.target.checked)}
+                className="h-4 w-4 accent-[var(--acento)]"
+              />
+              <Printer className="h-4 w-4 text-texto-suave" />
+              Imprimir cupom ao finalizar
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border border-borda px-3 py-2.5 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={mostrarUltima}
+                onChange={(e) => mudarMostrarUltima(e.target.checked)}
+                className="h-4 w-4 accent-[var(--acento)]"
+              />
+              <CheckCircle2 className="h-4 w-4 text-texto-suave" />
+              Mostrar a venda finalizada no topo, com botão de imprimir
+            </label>
+          </>
         }
         aoFechar={() => setPagando(false)}
         aoConfirmar={cobrar}
